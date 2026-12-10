@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.ZoneId
+import java.io.File
 
 class AppViewModel(application: Application, private val state: SavedStateHandle) : AndroidViewModel(application) {
     val collector = Collector(application)
@@ -22,6 +23,11 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
     val batches = collector.dao.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val loaded = MutableStateFlow(false)
     val busy = MutableStateFlow(false)
+    val rootGranted = MutableStateFlow<Boolean?>(null)
+    val archiveBytes = MutableStateFlow<Long?>(null)
+    val latestEvents = MutableStateFlow<Int?>(null)
+    val deviceName = MutableStateFlow(settings.name)
+    val autoCapture = MutableStateFlow(settings.automatic)
     private val messages = Channel<String>(Channel.BUFFERED)
     val feedback = messages.receiveAsFlow()
     private val operations = Mutex()
@@ -33,6 +39,22 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
             collector.recover()
             CaptureWorker.schedule(application, settings.automatic)
             loaded.value = true
+        }
+        viewModelScope.launch {
+            collector.dao.observe().collectLatest { list ->
+                try {
+                    withContext(Dispatchers.IO) {
+                        archiveBytes.value = getApplication<Application>().filesDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                        val latest = list.firstOrNull { it.status == "complete" }
+                        latestEvents.value = latest?.let { File(it.path, "usage-events.jsonl").takeIf(File::isFile)?.useLines { lines -> lines.count() } }
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) {
+                    archiveBytes.value = null
+                    latestEvents.value = null
+                    messages.send(getApplication<Application>().getString(R.string.error_generic, e.message ?: e.javaClass.simpleName))
+                }
+            }
         }
     }
     private fun text(id: Int) = getApplication<Application>().getString(id)
@@ -46,7 +68,11 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
             }
         }
     }
-    fun root() = action { messages.send(text(if (collector.requestRoot()) R.string.root_ok else R.string.root_denied)) }
+    fun root() = action {
+        val granted = collector.requestRoot()
+        rootGranted.value = granted
+        messages.send(text(if (granted) R.string.root_ok else R.string.root_denied))
+    }
     fun capture(start: String, end: String) = action {
         if (!collector.hasUsageAccess()) { messages.send(text(R.string.error_usage)); return@action }
         val range = try {
@@ -68,9 +94,10 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
         }
         messages.send(text(R.string.export_done))
     }
-    fun saveName(value: String) = action { withContext(Dispatchers.IO) { settings.name = value }; messages.send(text(R.string.saved)) }
+    fun saveName(value: String) = action { withContext(Dispatchers.IO) { settings.name = value }; deviceName.value = settings.name; messages.send(text(R.string.saved)) }
     fun automatic(value: Boolean) = action {
         withContext(Dispatchers.IO) { settings.automatic = value; CaptureWorker.schedule(getApplication(), value) }
+        autoCapture.value = value
     }
     fun exportIdentity(uri: Uri) = action {
         withContext(Dispatchers.IO) {
@@ -93,6 +120,7 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
             }
         }
         collector.restoreIdentity(json)
+        deviceName.value = settings.name
         messages.send(text(R.string.saved))
     }
 }

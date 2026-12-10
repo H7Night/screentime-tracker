@@ -1,6 +1,35 @@
 <resources>
     <string name="app_name" translatable="false">ScreenTime Tracker</string>
-    <string name="overview">Overview</string>
+    <string name="overview">Home</string>
+    <string name="app_short" translatable="false">ScreenTime</string>
+    <string name="data">Data</string>
+    <string name="records">Records</string>
+    <string name="latest_events">Latest collected events</string>
+    <string name="no_value">—</string>
+    <string name="awaiting_capture">Awaiting the first complete capture</string>
+    <string name="root_retry">Root unavailable · check again</string>
+    <string name="root_unknown">Check Root access</string>
+    <string name="nas_unconfigured">NAS not configured</string>
+    <string name="export_history">Export collected data</string>
+    <string name="collect_history">Collect a date range</string>
+    <string name="local_only_note">Original archives stay on this device. Export a ZIP for local backup.</string>
+    <string name="data_management">Data management</string>
+    <string name="local_overview">Local archive overview</string>
+    <string name="complete_batches">Complete batches</string>
+    <string name="archive_storage">Archive storage</string>
+    <string name="capture_records">Capture records</string>
+    <string name="recent_tasks">Recent local tasks</string>
+    <string name="no_sync_note">Showing collection tasks. NAS sync is not connected yet.</string>
+    <string name="device_configuration">Device configuration</string>
+    <string name="edit">Edit</string>
+    <string name="connection_status">Connection</string>
+    <string name="not_configured">Not configured</string>
+    <string name="automation">Automation</string>
+    <string name="auto_sync">Automatic sync</string>
+    <string name="not_available">Not connected</string>
+    <string name="view_archives">View archives</string>
+    <string name="raw_snapshot_events">Raw snapshot · UsageEvents</string>
+    <string name="tap_details">Tap to view details</string>
     <string name="capture">Capture</string>
     <string name="batches">Batches</string>
     <string name="device">Device</string>

@@ -1,0 +1,98 @@
+package io.github.h7night.screentime.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.SavedStateHandle
+import io.github.h7night.screentime.R
+import io.github.h7night.screentime.data.*
+import io.github.h7night.screentime.worker.CaptureWorker
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
+import java.time.ZoneId
+
+class AppViewModel(application: Application, private val state: SavedStateHandle) : AndroidViewModel(application) {
+    val collector = Collector(application)
+    val settings = collector.settings
+    val batches = collector.dao.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val loaded = MutableStateFlow(false)
+    val busy = MutableStateFlow(false)
+    private val messages = Channel<String>(Channel.BUFFERED)
+    val feedback = messages.receiveAsFlow()
+    private val operations = Mutex()
+    var pendingExport: String?
+        get() = state["pending_export"]
+        set(value) { state["pending_export"] = value }
+    init {
+        action {
+            collector.recover()
+            CaptureWorker.schedule(application, settings.automatic)
+            loaded.value = true
+        }
+    }
+    private fun text(id: Int) = getApplication<Application>().getString(id)
+    private fun action(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            operations.withLock {
+                busy.value = true
+                try { block() } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { messages.send(getApplication<Application>().getString(R.string.error_generic, e.message ?: e.javaClass.simpleName)) }
+                finally { busy.value = false; loaded.value = true }
+            }
+        }
+    }
+    fun root() = action { messages.send(text(if (collector.requestRoot()) R.string.root_ok else R.string.root_denied)) }
+    fun capture(start: String, end: String) = action {
+        if (!collector.hasUsageAccess()) { messages.send(text(R.string.error_usage)); return@action }
+        val range = try {
+            val zone = ZoneId.systemDefault()
+            val from = LocalDate.parse(start)
+            val through = LocalDate.parse(end)
+            require(!through.isAfter(LocalDate.now(zone)) && !from.isAfter(through))
+            CaptureRange(from.atStartOfDay(zone).toInstant().toEpochMilli(), minOf(System.currentTimeMillis(), through.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()))
+        } catch (_: Exception) { messages.send(text(R.string.error_range)); return@action }
+        val result = collector.capture(range)
+        val status = when(result.status) { "complete" -> R.string.complete; "incomplete" -> R.string.incomplete; else -> R.string.failed }
+        messages.send(getApplication<Application>().getString(R.string.capture_result, text(status)))
+    }
+    fun export(uri: Uri, id: String?) = action {
+        withContext(Dispatchers.IO) {
+            val resolver = getApplication<Application>().contentResolver
+            try { requireNotNull(resolver.openOutputStream(uri, "wt")).use { collector.export(requireNotNull(id) { "Export selection was lost; select the batch again" }, it) } }
+            catch (e: Exception) { runCatching { android.provider.DocumentsContract.deleteDocument(resolver, uri) }; throw e }
+        }
+        messages.send(text(R.string.export_done))
+    }
+    fun saveName(value: String) = action { withContext(Dispatchers.IO) { settings.name = value }; messages.send(text(R.string.saved)) }
+    fun automatic(value: Boolean) = action {
+        withContext(Dispatchers.IO) { settings.automatic = value; CaptureWorker.schedule(getApplication(), value) }
+    }
+    fun exportIdentity(uri: Uri) = action {
+        withContext(Dispatchers.IO) {
+            requireNotNull(getApplication<Application>().contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(settings.exportIdentity()) }
+        }
+        messages.send(text(R.string.export_done))
+    }
+    fun importIdentity(uri: Uri) = action {
+        val json = withContext(Dispatchers.IO) {
+            requireNotNull(getApplication<Application>().contentResolver.openInputStream(uri)).bufferedReader().use {
+                val chars = CharArray(4097)
+                var total = 0
+                while (total < chars.size) {
+                    val n = it.read(chars, total, chars.size - total)
+                    if (n < 0) break
+                    total += n
+                }
+                require(total in 1..4096)
+                String(chars, 0, total)
+            }
+        }
+        collector.restoreIdentity(json)
+        messages.send(text(R.string.saved))
+    }
+}

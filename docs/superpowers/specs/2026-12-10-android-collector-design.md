@@ -28,6 +28,10 @@
 
 ## 导出格式
 
+实现约束：首次验收仅覆盖当前 Android 用户；其他用户只报告发现情况。默认不自动删除原始批次，空间不足则停止。完整批次要求全部六种数据文件成功生成且校验通过；部分源失败为 incomplete，无可用数据或提交失败为 failed；仅 complete 推进游标。启动时扫描临时目录与磁盘已提交批次，将中断任务标记失败，并按有效 manifest 修复 Room 索引。身份恢复必须由用户显式选择并确认，不能自动复制其他设备身份。
+
+schema v1：manifest 时间为 RFC3339 UTC；事件的 timestamp_ms、统计的 start_ms/end_ms/total_foreground_ms 为整数毫秒；事件含 package_name、event_type（系统整数）、class_name（可空）。UsageStats 保存系统返回的实际区间与请求区间，不假定两者一致。packages 按 package_name 映射 label，无法解析时 label 为 null。额外可用字段允许增加；缺失值写 null，不以零代替。具体 JSON 示例和自动校验随实现计划补齐。
+
 本机归档路径：raw/android/<device_id>/<采集日期>/<batch_id>/。每个批次包含 manifest.json、usage-events.jsonl、usage-stats.json、packages.json、root-usagestats.tar、dumpsys-usagestats.txt；不可取得的可选源明确标记缺失原因。Root 备份失败时状态为不完整，不冒充完整备份。
 
 manifest 含 schema_version、batch_id、device_id、device_name、platform、系统版本、时区、查询范围、采集起止、源可用性，以及每个文件的相对路径、字节数和 SHA-256。路径仅由受控 ID 生成。

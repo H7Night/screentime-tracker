@@ -1,0 +1,2 @@
+module/*.sh text eol=lf
+module/module.prop text eol=lf

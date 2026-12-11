@@ -1,16 +1,24 @@
 # ScreenTime Tracker — Android
 
-Android 系统使用数据采集器。此仓库只包含 Android App；不开发 NAS 服务。
+Android 系统使用数据采集器。此仓库包含 Android App 和可选增强备份模块；NAS 服务位于独立仓库。
 
 当前实现支持 UsageStats / UsageEvents 采集、Root 原始备份、不可覆盖的本地批次、SHA-256 清单、ZIP 导出、设备身份恢复与定期采集。WebDAV 同步留待 NAS 可连接后接入。
 
 ## Shizuku 授权
 
-在「设置 → 采集授权方式」选择 Shizuku，先在 Shizuku 管理器启动服务，再点击「授权 / 检查 Shizuku」并允许本应用。使用情况访问权限仍需在 Android 设置中开启。首页显示当前连接、授权和 Root / ADB 身份；选择会保存，手动和后台采集均使用这一方式，不自动切回 Root。
+普通采集仅需系统使用情况访问权限，新安装默认关闭增强备份；已有安装保留原设置。在「设置 → 增强备份（可选）」选择 Shizuku，先在 Shizuku 管理器启动服务，再点击「授权 / 检查 Shizuku」并允许本应用。首页显示当前连接、授权和 Root / ADB 身份；选择会保存，手动和后台增强备份均使用这一方式，不自动切回 Root。
 
-Shizuku 以 Root 身份启动时可采集全部五个源文件；以 ADB 身份启动时可保存 Usage API、包名和 dumpsys，但无法读取 Root 原始目录。缺少原始快照的批次标为 incomplete，保留其余证据且不推进完整后台采集游标。Shizuku 停止、授权被拒绝或连接失败时同样保留批次及错误；启动服务或重新授权后再采集。
+关闭增强备份时，普通归档包含使用事件、使用时长和包名映射三个源文件。Shizuku 以 Root 身份启动时可额外保存原始快照和 dumpsys；以 ADB 身份启动时无法读取 Root 原始目录。增强失败会记录错误和 `enhanced_backup_status: incomplete`，不影响普通采集的完整状态和连续后台采集游标；普通数据源失败仍会产生 incomplete 批次。
 
-归档清单中的 `privilege_backend` 记录 `root` / `shizuku`，旧归档仍可校验。Shizuku UserService 只提供固定的 tar / dumpsys 采集，数据通过文件描述符写回本应用，不开放任意命令执行。
+新清单的 `status` / `collection_status` 表示普通采集结果，`enhanced_backup_status` 单独记录 disabled / complete / incomplete；`privilege_backend` 为 none / root / shizuku，`source_errors` 保留所有源错误。旧归档保持原状态，不改写历史证据。Shizuku UserService 只提供固定的 tar / dumpsys 采集，数据通过文件描述符写回本应用，不开放任意命令执行。
+
+## Magisk / KernelSU 增强备份模块
+
+模块独立运行，无需授予 Tracker Root。每小时和管理器动作按钮可生成原始 UsageStats + dumpsys 快照，保存在用户可见的 `Documents/ScreenTime/EnhancedBackup`，不会把归档写入根分区或模块安装目录。默认备份预算 1 GiB、最低剩余空间 1 GiB，内容相同的文件以硬链接去重；达到限制时暂停，不自动删除历史文件。
+
+构建：`python scripts/build_module.py`。安装包：`module/build/screentime-enhanced-backup-v0.1.0.zip`。在 Magisk / KernelSU 管理器中安装。KernelSU 已通过实机安装测试；Magisk 未做实机验证。启用该独立模块时，可以将 App 内增强备份设为关闭，避免重复保存。
+
+详见[模块说明](module/README.md)。模块归档是独立的增强备份格式，不是 Tracker 普通使用数据 ZIP，当前不自动导入 NAS 或 AW。
 
 设计见 [Android 设计方案](docs/superpowers/specs/2026-12-10-android-collector-design.md)。
 
@@ -20,7 +28,7 @@ Shizuku 以 Root 身份启动时可采集全部五个源文件；以 ADB 身份�
 
 ## 使用
 
-1. 安装调试 APK，在系统设置允许使用情况访问权限，并在 KernelSU / Magisk 允许本 App 的 Root 权限。
+1. 安装调试 APK，在系统设置允许使用情况访问权限；普通采集无需 Root。需要增强备份时再选择模块、Shizuku 或 App Root 方式。
 2. 在「采集」页输入起止日期，执行采集。结束日期包含当天，使用手机时区。
 3. 在「数据」页的批次列表确认完整性，点击「导出 ZIP」，通过系统文件选择器保存。
 4. 将 ZIP 复制到电脑，执行 `python scripts/verify_export.py <导出包.zip>` 独立校验。
@@ -48,7 +56,7 @@ Shizuku 以 Root 身份启动时可采集全部五个源文件；以 ADB 身份�
 - Room 保存批次、采集游标与操作日志；libsu 执行 Root 操作。
 - WorkManager 定期采集；OkHttp 用于后续 WebDAV 同步。
 - 后台约每 15 分钟运行一次，Android 可能延迟；关闭自动采集不会删除已有数据。
-- 失败或不完整批次保留证据；只有连续的完整后台批次推进后台游标，手动补采不跳过离线空窗。
+- 失败或不完整批次保留证据；只有连续的普通采集完整后台批次推进后台游标，增强备份状态独立记录，手动补采不跳过离线空窗。
 - Root 快照和 dumpsys 保存仍可读的系统历史，日期过滤仅用于 Usage API；系统已清理的历史无法恢复。
 - 原始归档不自动删除；长期运行需手动管理存储空间。恢复时会校验历史文件，耗时随归档增长。
 - 不生成会话分析、ActivityWatch 事件或 NAS 端程序。

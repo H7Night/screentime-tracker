@@ -100,7 +100,8 @@ class Collector(private val context: Context) {
                     file.writeText(mapping.toString())
                 }
                 val user = Process.myUid() / 100000
-                source("root-usagestats.tar") { file ->
+                if (privilegeMode != "none") {
+                  source("root-usagestats.tar") { file ->
                     if (privilegeMode == "shizuku") ShizukuAccess.writeSource(context, file.name, user, file)
                     else {
                         check(Shell.getShell().isRoot) { "Root access denied" }
@@ -116,8 +117,11 @@ class Collector(private val context: Context) {
                     }
                     check(file.length() > 0) { "Empty dumpsys" }
                 }
+                }
                 val finished = System.currentTimeMillis()
-                val status = if (errors.length() == 0) "complete" else "incomplete"
+                val failedSources = errors.keys().asSequence().toSet()
+                val status = CaptureOutcome.collection(failedSources)
+                val backupStatus = CaptureOutcome.backup(privilegeMode, failedSources)
                 val metadata = JSONObject().put("schema_version", 1).put("batch_id", id).put("device_id", deviceId)
                     .put("device_name", settings.name).put("platform", "android").put("android_version", Build.VERSION.RELEASE)
                     .put("api_level", Build.VERSION.SDK_INT).put("android_user", user).put("timezone", ZoneId.systemDefault().id)
@@ -125,6 +129,8 @@ class Collector(private val context: Context) {
                     .put("query_start_ms", range.startMs).put("query_end_ms", range.endMs)
                     .put("automatic", automatic)
                     .put("privilege_backend", privilegeMode)
+                    .put("capture_profile", "standard_with_optional_backup")
+                    .put("collection_status", status).put("enhanced_backup_status", backupStatus)
                     .put("capture_started", Instant.ofEpochMilli(started).toString()).put("capture_finished", Instant.ofEpochMilli(finished).toString())
                     .put("status", status).put("source_errors", errors)
                     .put("limitations", "Current Android user only. Root snapshot is a live best-effort copy; not transactional. Empty API data does not establish zero usage. Raw snapshot and dumpsys include all retained history and may include other users; query range applies to Usage APIs only.")

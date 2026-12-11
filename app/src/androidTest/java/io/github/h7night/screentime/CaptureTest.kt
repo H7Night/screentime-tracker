@@ -12,6 +12,24 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class CaptureTest {
+    @Test fun standardCaptureNeedsNoPrivilegedBackend() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val collector = Collector(context)
+        val previousMode = collector.settings.privilegeMode
+        try {
+            collector.settings.privilegeMode = "none"
+            val now = System.currentTimeMillis()
+            val batch = collector.capture(CaptureRange(now - 86_400_000, now))
+            assertEquals(batch.error, "complete", batch.status)
+            val manifest = Archive.verify(File(batch.path))
+            assertEquals("disabled", manifest.getString("enhanced_backup_status"))
+            assertEquals("none", manifest.getString("privilege_backend"))
+            assertEquals(3, manifest.getJSONArray("files").length())
+            assertFalse(File(batch.path, "root-usagestats.tar").exists())
+            assertFalse(File(batch.path, "dumpsys-usagestats.txt").exists())
+            context.getExternalFilesDir(null)!!.resolve("standard-acceptance.zip").outputStream().use { collector.export(batch.id, it) }
+        } finally { collector.settings.privilegeMode = previousMode }
+    }
     @Test fun localExportRemainsVerifiableWhenRootIsUnavailable() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val collector = Collector(context)

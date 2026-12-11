@@ -28,7 +28,7 @@
     <string name="auto_sync">Automatic sync</string>
     <string name="not_available">Not connected</string>
     <string name="view_archives">View archives</string>
-    <string name="raw_snapshot_events">Raw snapshot · UsageEvents</string>
+    <string name="raw_snapshot_events">UsageEvents · UsageStats</string>
     <string name="tap_details">Tap to view details</string>
     <string name="capture">Capture</string>
     <string name="batches">Batches</string>
@@ -75,7 +75,7 @@
     <string name="error_range">Choose a valid date range ending no later than today.</string>
     <string name="error_generic">Operation failed: %1$s</string>
     <string name="back">Back</string>
-    <string name="privilege_mode">Collection authorization</string>
+    <string name="privilege_mode">Enhanced backup (optional)</string>
     <string name="shizuku_authorize">Authorize / check Shizuku</string>
     <string name="shizuku_unavailable">Shizuku is not connected</string>
     <string name="shizuku_unauthorized">Shizuku permission required</string>
@@ -83,7 +83,12 @@
     <string name="shizuku_root">Shizuku authorized · Root</string>
     <string name="shizuku_shell">Shizuku authorized · ADB</string>
     <string name="shizuku_ready">Shizuku is authorized and connected.</string>
-    <string name="shizuku_help">Start Shizuku and authorize this app. ADB mode can collect dumpsys but cannot read Root-only raw history; these batches remain incomplete. Usage access is still required. Collection uses only the selected authorization method.</string>
+    <string name="shizuku_help">Start Shizuku and authorize this app. ADB mode can collect dumpsys but cannot read Root-only raw history; enhanced backup is then incomplete. Ordinary collection is evaluated separately and still requires usage access. Backup uses only the selected authorization method.</string>
+    <string name="standard_capture">Standard collection · no Root required</string>
+    <string name="backup_disabled">Off</string>
+    <string name="enhanced_backup_help">Usage access is enough for ordinary collection. Root and Shizuku add optional raw backups. A separately installed Magisk/KernelSU module can back up to Documents/ScreenTime/EnhancedBackup without enabling either option here.</string>
+    <string name="backup_warning">Collection complete · enhanced backup incomplete</string>
+    <string name="capture_backup_warning">Collection completed. Optional enhanced backup is incomplete; see batch details.</string>
     <string name="shizuku_unavailable_help">Install or open Shizuku, start its service, then return and check again.</string>
     <string name="shizuku_denied_help">Allow ScreenTime Tracker in Shizuku’s authorized applications, then return.</string>
 </resources>

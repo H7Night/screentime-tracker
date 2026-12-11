@@ -116,7 +116,10 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
         } catch (_: Exception) { messages.send(text(R.string.error_range)); return@action }
         val result = collector.capture(range)
         val status = when(result.status) { "complete" -> R.string.complete; "incomplete" -> R.string.incomplete; else -> R.string.failed }
-        messages.send(getApplication<Application>().getString(R.string.capture_result, text(status)))
+        val backupIncomplete = result.status == "complete" && withContext(Dispatchers.IO) {
+            org.json.JSONObject(File(result.path, "manifest.json").readText()).optString("enhanced_backup_status") == "incomplete"
+        }
+        messages.send(if (backupIncomplete) text(R.string.capture_backup_warning) else getApplication<Application>().getString(R.string.capture_result, text(status)))
     }
     fun export(uri: Uri, id: String?) = action {
         withContext(Dispatchers.IO) {

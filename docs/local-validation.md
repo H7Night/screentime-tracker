@@ -60,3 +60,23 @@
 2. 初版每个数据源结束直接销毁 UserService，旧连接的 Binder death 回调干扰下一次连接，产生 `Shizuku disconnected`；真实采集测试因此失败。改为在主线程先解绑并清除 SDK 连接登记，再销毁远端服务；连续数据源与连续批次测试通过。
 3. Shizuku 的 ADB 身份没有 Root 原始目录读取能力。按实际能力保留源错误和 incomplete 状态，不把授权成功等同于完整采集。
 4. AW 的 Uncategorized 为未命中分类规则：当前导入事件使用 Android 包名作为 `app`、空 `title`，本机未配置自定义类别。应在 AW 分类设置中按包名配置规则，保留原始事件，不删除未分类记录。本轮没有修改用户分类偏好。
+
+## 2026-12-11 独立模块和普通采集分离验收
+
+- 新增无系统挂载的 Magisk/KernelSU 格式模块 ZIP。KernelSU 3.0.0 已报告安装成功；设备已安装 Vector，本轮选择独立 root 备份路径，未安装或注入 LSPosed hook 模块。
+- 从待生效模块目录执行动作脚本，生成 complete 快照；手动启动同一 service/worker 脚本，确认后台进程存活且首次快照完成。未重启手机，开机自启仍待重启后验证。Magisk 环境未实机验证。
+- 备份位于 `/data/media/0/Documents/ScreenTime/EnhancedBackup`，可经 `/sdcard/Documents/ScreenTime/EnhancedBackup` 读取。根分区仍为约 0.9 GiB、剩余 75 MiB，用户数据分区约剩余 140 GiB；大文件没有写入根分区。模块安装目录只保存约数十 KiB 程序文件。
+- 模块 8 项实机验收通过：真实 tar/dumpsys 的大小、SHA-256 和 tar 可读性；低空间暂停；预算暂停；重复快照不可覆盖及硬链接去重；系统目录拒绝；目标符号链接拒绝；共享路径可读；对象目录符号链接拒绝。验收快照保留并计入预算。
+- 将真实模块快照取回电脑，`verify_module_backup.py` 独立核验 complete、2 个源文件。模块的 `kind=enhanced_backup` 归档与普通使用事件 ZIP 格式分开，未自动导入 NAS/AW。
+- 新增 `CaptureOutcome`，普通三源完整性与增强备份结果分离。新安装默认 `none`，既有配置保留；手机最终已选择关闭 App 内增强备份，由模块独立增强备份。
+- 16 项 JVM 单元测试通过，包含增强失败不应破坏普通采集及普通数据源失败不能误报完整；构建和 lint 成功。
+- 5 项普通/Root 实机用例通过，包括新增普通采集无需特权后端用例；Shizuku 授权采集、连续批次用例单独运行通过。未再次撤销 Shizuku 授权运行未授权用例，失败分离逻辑由新增单元测试覆盖。
+- 普通 `standard-acceptance.zip` 独立校验 complete、3 个源文件、949 条事件；导入本地 service 后总计 4 个批次、404 段会话，与 AW 的 404 条事件、CSV 汇总和归档/回执哈希一致。
+- 独立 ZIP 校验器新增 2 项回归测试通过：可选源标明失败时仍核验原始证据大小和哈希，不将截断 tar 当成功快照解析；普通使用事件源失败不得隐藏在 complete 状态中。
+- 安装前保留 `exports/pre-module-app-backup.tar`。覆盖安装后核对旧有 40 个原始文件字节不变、设备 UUID 不变，没有卸载或清空 App。首页实际点按普通采集，显示 Complete 和无需 Root。
+
+### 本轮测试发现并修复
+
+- Android 系统 shell 启动外部命令时导致文件描述符锁不可用；改为 Root 管理器 BusyBox shell，并在命令子进程中关闭继承的锁描述符，避免 timeout 监控进程短暂占锁影响下一轮。
+- 当前 Android 17 不支持 `cmd user is-user-unlocked`；改用实机确认可用的 `am get-started-user-state 0` 检查 RUNNING_UNLOCKED。
+- 手机锁屏导致界面用例等待，USB 连接两次中断；解锁、重连后继续完成验收，测试结束恢复插电常亮设置原值 0。

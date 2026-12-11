@@ -21,7 +21,7 @@ class ShizukuCaptureTest {
         delay(300)
     }
 
-    @Test fun unauthorizedCaptureKeepsEvidenceAndDoesNotFallBackToRoot() = runBlocking {
+    @Test fun unauthorizedBackupDoesNotInvalidateStandardCapture() = runBlocking {
         awaitBinder()
         assumeTrue("Run this case before granting Shizuku", ShizukuAccess.status() in setOf(ShizukuStatus.UNAUTHORIZED, ShizukuStatus.DENIED))
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -31,16 +31,18 @@ class ShizukuCaptureTest {
         try {
             collector.settings.privilegeMode = "shizuku"
             val now = System.currentTimeMillis()
+            collector.settings.cursor = now - 30_000
             val batch = collector.capture(CaptureRange(now - 60_000, now), automatic = true)
-            assertEquals("incomplete", batch.status)
+            assertEquals("complete", batch.status)
             val manifest = Archive.verify(File(batch.path))
+            assertEquals("incomplete", manifest.getString("enhanced_backup_status"))
             assertEquals("shizuku", manifest.getString("privilege_backend"))
             val errors = manifest.getJSONObject("source_errors")
             assertTrue(errors.has("root-usagestats.tar"))
             assertTrue(errors.has("dumpsys-usagestats.txt"))
             assertFalse(errors.has("usage-events.jsonl"))
-            assertEquals(cursor, collector.settings.cursor)
-        } finally { collector.settings.privilegeMode = previousMode }
+            assertEquals(now, collector.settings.cursor)
+        } finally { collector.settings.privilegeMode = previousMode; collector.settings.cursor = cursor }
     }
 
     @Test fun authorizedCaptureUsesShizukuAndExportsVerifiedEvidence() = runBlocking {
@@ -62,10 +64,12 @@ class ShizukuCaptureTest {
             assertTrue(File(batch.path, "dumpsys-usagestats.txt").length() > 0)
             if (status == ShizukuStatus.ROOT) {
                 assertEquals(batch.error, "complete", batch.status)
+                assertEquals("complete", manifest.getString("enhanced_backup_status"))
                 assertTrue(File(batch.path, "root-usagestats.tar").length() > 0)
                 assertEquals(5, manifest.getJSONArray("files").length())
             } else {
-                assertEquals("incomplete", batch.status)
+                assertEquals("complete", batch.status)
+                assertEquals("incomplete", manifest.getString("enhanced_backup_status"))
                 assertTrue(manifest.getJSONObject("source_errors").has("root-usagestats.tar"))
             }
             assertEquals(cursor, collector.settings.cursor)

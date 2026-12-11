@@ -107,7 +107,9 @@ private enum class Tab(val title: Int, val route: Any) {
                             Caption(batches.firstOrNull { it.status == "complete" }?.let { time(it.createdMs) } ?: stringResource(R.string.awaiting_capture))
                         }
                     }
-                    TextButton(onClick = if (privilegeMode == "shizuku") vm::shizuku else vm::root, enabled = !busy, contentPadding = PaddingValues(0.dp)) {
+                    if (privilegeMode == "none") {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { LineIcon(5); Caption(stringResource(R.string.standard_capture)) }
+                    } else TextButton(onClick = if (privilegeMode == "shizuku") vm::shizuku else vm::root, enabled = !busy, contentPadding = PaddingValues(0.dp)) {
                         val granted = if (privilegeMode == "shizuku") shizukuStatus in setOf(ShizukuStatus.ROOT, ShizukuStatus.SHELL) else rootGranted == true
                         LineIcon(if (granted) 5 else 6); Spacer(Modifier.width(8.dp))
                         Text(stringResource(if (privilegeMode == "shizuku") shizukuStatusText(shizukuStatus) else when(rootGranted) { true -> R.string.root_ok; false -> R.string.root_retry; null -> R.string.root_unknown }))
@@ -163,9 +165,11 @@ private enum class Tab(val title: Int, val route: Any) {
                     Caption(stringResource(R.string.privilege_mode))
                     Panel {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FilterChip(selected = privilegeMode == "none", onClick = { vm.privilege("none") }, label = { Text(stringResource(R.string.backup_disabled)) }, enabled = !busy)
                             FilterChip(selected = privilegeMode == "root", onClick = { vm.privilege("root") }, label = { Text("Root") }, enabled = !busy)
                             FilterChip(selected = privilegeMode == "shizuku", onClick = { vm.privilege("shizuku") }, label = { Text("Shizuku") }, enabled = !busy)
                         }
+                        Caption(stringResource(R.string.enhanced_backup_help))
                         if (privilegeMode == "shizuku") {
                             Caption(stringResource(shizukuStatusText(shizukuStatus)))
                             Caption(stringResource(R.string.shizuku_help))
@@ -239,7 +243,7 @@ private fun time(value: Long) = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZ
             CompositionLocalProvider(LocalContentColor provides if (batch.status == "complete") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) { LineIcon(if (batch.status == "complete") 5 else 6) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(status), style = MaterialTheme.typography.bodyLarge)
-                Caption(stringResource(if (batch.error.isEmpty()) R.string.raw_snapshot_events else R.string.tap_details))
+                Caption(stringResource(if (batch.status == "complete" && batch.error.isNotEmpty()) R.string.backup_warning else if (batch.error.isEmpty()) R.string.raw_snapshot_events else R.string.tap_details))
             }
             Caption(time(batch.createdMs))
         }

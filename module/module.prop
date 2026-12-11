@@ -1,0 +1,6 @@
+id=screentime_enhanced_backup
+name=ScreenTime Enhanced Backup
+version=0.1.0
+versionCode=1
+author=H7Night
+description=Optional bounded UsageStats snapshots in Documents/ScreenTime/EnhancedBackup. No system mounts or hooks.

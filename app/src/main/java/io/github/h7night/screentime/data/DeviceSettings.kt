@@ -21,8 +21,8 @@ class DeviceSettings(context: Context) {
         get() = prefs.getBoolean("automatic", false)
         set(value) { check(prefs.edit().putBoolean("automatic", value).commit()) }
     var privilegeMode: String
-        get() = prefs.getString("privilege_mode", "root")!!
-        set(value) { require(value in setOf("root", "shizuku")); check(prefs.edit().putString("privilege_mode", value).commit()) }
+        get() = prefs.getString("privilege_mode", "none")!!
+        set(value) { require(value in setOf("none", "root", "shizuku")); check(prefs.edit().putString("privilege_mode", value).commit()) }
     fun exportIdentity(): String = JSONObject().put("device_id", id).put("device_name", name).toString(2)
     fun restoreIdentity(json: String) {
         val obj = JSONObject(json)

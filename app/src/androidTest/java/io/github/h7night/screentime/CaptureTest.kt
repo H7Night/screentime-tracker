@@ -53,6 +53,9 @@ class CaptureTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val collector = Collector(context)
         collector.recover()
+        val previousMode = collector.settings.privilegeMode
+        collector.settings.privilegeMode = "root"
+        try {
         assertTrue("Allow ScreenTime Tracker Root access in KernelSU", collector.requestRoot())
         val end = System.currentTimeMillis()
         val range = CaptureRange(end - 86_400_000, end)
@@ -70,5 +73,6 @@ class CaptureTest {
         assertTrue(dir.resolve("usage-events.jsonl").length() > 0)
         output.outputStream().use { collector.export(first.id, it) }
         assertTrue(output.length() > 0)
+        } finally { collector.settings.privilegeMode = previousMode }
     }
 }

@@ -73,4 +73,15 @@
     <string name="error_range">请选择有效日期范围，结束日期不能晚于今天。</string>
     <string name="error_generic">操作失败：%1$s</string>
     <string name="back">返回</string>
+    <string name="privilege_mode">采集授权方式</string>
+    <string name="shizuku_authorize">授权 / 检查 Shizuku</string>
+    <string name="shizuku_unavailable">Shizuku 未连接</string>
+    <string name="shizuku_unauthorized">需要 Shizuku 授权</string>
+    <string name="shizuku_denied">Shizuku 授权被拒绝</string>
+    <string name="shizuku_root">Shizuku 已授权 · Root</string>
+    <string name="shizuku_shell">Shizuku 已授权 · ADB</string>
+    <string name="shizuku_ready">Shizuku 已授权且已连接。</string>
+    <string name="shizuku_help">启动 Shizuku 并允许本应用。ADB 模式可采集 dumpsys，但无法读取需要 Root 的原始历史，批次会标为不完整。仍需使用情况访问权限。采集只使用选定的授权方式。</string>
+    <string name="shizuku_unavailable_help">请安装或打开 Shizuku，启动服务后返回重试。</string>
+    <string name="shizuku_denied_help">请在 Shizuku 的已授权应用中允许 ScreenTime Tracker，然后返回。</string>
 </resources>

@@ -39,4 +39,24 @@
 - 新导出 `exports/flow-fresh.zip` 独立校验通过：complete、5 个源文件、980 条事件。
 - 使用 screentime-service 本地接收目录进行离线联调，修复服务端对 Tracker `bytes` 字段的兼容；原始清单不改写。覆盖归档、回执、SQLite 清洗、ActivityWatch 发布与 CSV，WebDAV 和上传未测试。
 - `exports/flow-acceptance.zip` 为本轮测试前从手机取回的完整样本，独立校验为 5 个文件、1040 条事件。本轮真实数据仅留本机，不提交。
-- Shizuku 授权列为后续功能，尚未实现。
+- 当时 Shizuku 授权列为后续功能，后续实现与验收见下节。
+
+## 2026-12-11 Shizuku 功能验收
+
+- 已增加 Root / Shizuku 采集方式选择、持久化、授权请求与结果回调、连接/断开监听及回到前台刷新。当前手机已授权 Shizuku，选用 Shizuku 采集。
+- 使用 Shizuku API / Provider 13.1.5 和 AIDL UserService；只提供固定源采集，通过调用者打开的文件描述符回写归档，不接受任意命令或输出路径。后台采集读取同一设置，不自动切回 Root。
+- 安装前通过 `run-as` 备份应用数据至被忽略的 `exports/pre-shizuku-app-backup.tar`，使用 `adb install -r` 覆盖安装。复核安装前的 40 个原始归档文件字节不变、设备 UUID 不变；没有卸载应用。
+- 新增权限边界单元测试，首次因缺少新实现而编译失败，完成实现后共 12 项单元测试通过；构建和 lint 通过，lint 为 0 错误、29 条提示。
+- 未授权实机用例单独运行通过（原始 instrumentation 状态码 0，未跳过）：保留 Usage API 证据，Root 快照和 dumpsys 错误写入清单，批次 incomplete，游标不变，不回退 Root。
+- 用户通过真实授权弹窗允许后，Root 模式 Shizuku 实机用例通过：连续两次采集、五源归档、ZIP 导出、原始归档校验均成功。原有 4 项实机测试通过，Root 专属用例显式选择 Root 并恢复原设置。
+- `exports/shizuku-acceptance.zip` 独立校验为 complete、5 个源文件、990 条事件。导入本地 service 后，总计 3 个批次、396 段会话，与 AW 的 396 条事件逐条一致，4 份 CSV 汇总及归档/回执哈希通过核对。
+- 首页实际点击「立即采集」，显示 Complete；重启应用后仍显示 Shizuku 已授权 · Root。
+- 另用 `app_process` 在真实 ADB shell UID 2000 下运行测试 APK 中的 `ShellCaptureProbe`：同一采集服务成功生成 dumpsys，拒绝 Root 原始快照，未回退 Root。该项验证实际 OS 权限与输出文件描述符；未重启全局 Shizuku 为 ADB 模式，故不等同于 ADB 模式 Shizuku 的完整绑定验收。
+- Shizuku 授权/未授权两项 instrumentation 用例需要不同前置状态，按方法单独执行；不满足前置状态时跳过。不能将一次整类运行的结果当作两种状态均已验证。
+
+### 本轮发现与处理的问题
+
+1. Build Tools 35.0.0 的 Windows AIDL 生成器未转义注释中的路径，`C:\Users\user` 中的反斜杠导致 Java 报非法 Unicode 转义。切换至 36.0.0，清理并重建成功。此前一次增量 Kotlin 编译还出现未修改 UI 组件无法解析，完整重编译后消失。
+2. 初版每个数据源结束直接销毁 UserService，旧连接的 Binder death 回调干扰下一次连接，产生 `Shizuku disconnected`；真实采集测试因此失败。改为在主线程先解绑并清除 SDK 连接登记，再销毁远端服务；连续数据源与连续批次测试通过。
+3. Shizuku 的 ADB 身份没有 Root 原始目录读取能力。按实际能力保留源错误和 incomplete 状态，不把授权成功等同于完整采集。
+4. AW 的 Uncategorized 为未命中分类规则：当前导入事件使用 Android 包名作为 `app`、空 `title`，本机未配置自定义类别。应在 AW 分类设置中按包名配置规则，保留原始事件，不删除未分类记录。本轮没有修改用户分类偏好。

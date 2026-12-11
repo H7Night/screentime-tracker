@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.SavedStateHandle
 import io.github.h7night.screentime.R
 import io.github.h7night.screentime.data.*
+import rikka.shizuku.Shizuku
 import io.github.h7night.screentime.worker.CaptureWorker
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -24,6 +25,13 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
     val loaded = MutableStateFlow(false)
     val busy = MutableStateFlow(false)
     val rootGranted = MutableStateFlow<Boolean?>(null)
+    val privilegeMode = MutableStateFlow(settings.privilegeMode)
+    val shizukuStatus = MutableStateFlow(ShizukuAccess.status())
+    private val binderReceived = Shizuku.OnBinderReceivedListener { refreshShizuku() }
+    private val binderDead = Shizuku.OnBinderDeadListener { refreshShizuku() }
+    private val permissionResult = Shizuku.OnRequestPermissionResultListener { code, _ ->
+        if (code == ShizukuAccess.PERMISSION_REQUEST) refreshShizuku()
+    }
     val archiveBytes = MutableStateFlow<Long?>(null)
     val latestEvents = MutableStateFlow<Int?>(null)
     val deviceName = MutableStateFlow(settings.name)
@@ -35,6 +43,9 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
         get() = state["pending_export"]
         set(value) { state["pending_export"] = value }
     init {
+        Shizuku.addBinderReceivedListenerSticky(binderReceived)
+        Shizuku.addBinderDeadListener(binderDead)
+        Shizuku.addRequestPermissionResultListener(permissionResult)
         action {
             collector.recover()
             CaptureWorker.schedule(application, settings.automatic)
@@ -72,6 +83,27 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
         val granted = collector.requestRoot()
         rootGranted.value = granted
         messages.send(text(if (granted) R.string.root_ok else R.string.root_denied))
+    }
+    fun refreshShizuku() { shizukuStatus.value = ShizukuAccess.status() }
+    fun shizuku() = action {
+        refreshShizuku()
+        when (shizukuStatus.value) {
+            ShizukuStatus.UNAUTHORIZED -> Shizuku.requestPermission(ShizukuAccess.PERMISSION_REQUEST)
+            ShizukuStatus.DENIED -> messages.send(text(R.string.shizuku_denied_help))
+            ShizukuStatus.UNAVAILABLE -> messages.send(text(R.string.shizuku_unavailable_help))
+            else -> messages.send(text(R.string.shizuku_ready))
+        }
+    }
+    fun privilege(value: String) = action {
+        withContext(Dispatchers.IO) { settings.privilegeMode = value }
+        privilegeMode.value = value
+        refreshShizuku()
+    }
+    override fun onCleared() {
+        Shizuku.removeBinderReceivedListener(binderReceived)
+        Shizuku.removeBinderDeadListener(binderDead)
+        Shizuku.removeRequestPermissionResultListener(permissionResult)
+        super.onCleared()
     }
     fun capture(start: String, end: String) = action {
         if (!collector.hasUsageAccess()) { messages.send(text(R.string.error_usage)); return@action }

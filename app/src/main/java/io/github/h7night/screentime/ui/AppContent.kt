@@ -21,11 +21,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.*
 import io.github.h7night.screentime.R
 import io.github.h7night.screentime.data.Batch
+import io.github.h7night.screentime.data.ShizukuStatus
 import io.github.h7night.screentime.ui.component.*
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -52,6 +55,9 @@ private enum class Tab(val title: Int, val route: Any) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     val loaded by vm.loaded.collectAsStateWithLifecycle()
     val rootGranted by vm.rootGranted.collectAsStateWithLifecycle()
+    val privilegeMode by vm.privilegeMode.collectAsStateWithLifecycle()
+    val shizukuStatus by vm.shizukuStatus.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshShizuku() }
     val archiveBytes by vm.archiveBytes.collectAsStateWithLifecycle()
     val eventCount by vm.latestEvents.collectAsStateWithLifecycle()
     val deviceName by vm.deviceName.collectAsStateWithLifecycle()
@@ -101,9 +107,10 @@ private enum class Tab(val title: Int, val route: Any) {
                             Caption(batches.firstOrNull { it.status == "complete" }?.let { time(it.createdMs) } ?: stringResource(R.string.awaiting_capture))
                         }
                     }
-                    TextButton(onClick = vm::root, enabled = !busy, contentPadding = PaddingValues(0.dp)) {
-                        LineIcon(if (rootGranted == true) 5 else 6); Spacer(Modifier.width(8.dp))
-                        Text(stringResource(when(rootGranted) { true -> R.string.root_ok; false -> R.string.root_retry; null -> R.string.root_unknown }))
+                    TextButton(onClick = if (privilegeMode == "shizuku") vm::shizuku else vm::root, enabled = !busy, contentPadding = PaddingValues(0.dp)) {
+                        val granted = if (privilegeMode == "shizuku") shizukuStatus in setOf(ShizukuStatus.ROOT, ShizukuStatus.SHELL) else rootGranted == true
+                        LineIcon(if (granted) 5 else 6); Spacer(Modifier.width(8.dp))
+                        Text(stringResource(if (privilegeMode == "shizuku") shizukuStatusText(shizukuStatus) else when(rootGranted) { true -> R.string.root_ok; false -> R.string.root_retry; null -> R.string.root_unknown }))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { LineIcon(6); Caption(stringResource(R.string.nas_unconfigured)) }
                     Spacer(Modifier.height(4.dp))
@@ -151,6 +158,18 @@ private enum class Tab(val title: Int, val route: Any) {
                         Row(Modifier.fillMaxWidth().clickable { nav.navigate(Device) }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column { Caption(stringResource(R.string.name)); Text(deviceName, style = MaterialTheme.typography.bodyLarge) }
                             Text(stringResource(R.string.edit), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    Caption(stringResource(R.string.privilege_mode))
+                    Panel {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FilterChip(selected = privilegeMode == "root", onClick = { vm.privilege("root") }, label = { Text("Root") }, enabled = !busy)
+                            FilterChip(selected = privilegeMode == "shizuku", onClick = { vm.privilege("shizuku") }, label = { Text("Shizuku") }, enabled = !busy)
+                        }
+                        if (privilegeMode == "shizuku") {
+                            Caption(stringResource(shizukuStatusText(shizukuStatus)))
+                            Caption(stringResource(R.string.shizuku_help))
+                            ActionButton(stringResource(R.string.shizuku_authorize), vm::shizuku, !busy)
                         }
                     }
                     Caption(stringResource(R.string.webdav))
@@ -204,6 +223,13 @@ private enum class Tab(val title: Int, val route: Any) {
         dismissButton = { TextButton(onClick = { confirmIdentity = false }) { Text(stringResource(R.string.cancel)) } })
 }
 
+private fun shizukuStatusText(status: ShizukuStatus) = when (status) {
+    ShizukuStatus.UNAVAILABLE -> R.string.shizuku_unavailable
+    ShizukuStatus.UNAUTHORIZED -> R.string.shizuku_unauthorized
+    ShizukuStatus.DENIED -> R.string.shizuku_denied
+    ShizukuStatus.ROOT -> R.string.shizuku_root
+    ShizukuStatus.SHELL -> R.string.shizuku_shell
+}
 private fun time(value: Long) = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(value))
 @Composable private fun BatchRow(batch: Batch, showExport: Boolean, enabled: Boolean, onExport: () -> Unit) {
     var expanded by rememberSaveable(batch.id) { mutableStateOf(false) }

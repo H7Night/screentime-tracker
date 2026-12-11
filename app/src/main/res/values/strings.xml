@@ -75,4 +75,15 @@
     <string name="error_range">Choose a valid date range ending no later than today.</string>
     <string name="error_generic">Operation failed: %1$s</string>
     <string name="back">Back</string>
+    <string name="privilege_mode">Collection authorization</string>
+    <string name="shizuku_authorize">Authorize / check Shizuku</string>
+    <string name="shizuku_unavailable">Shizuku is not connected</string>
+    <string name="shizuku_unauthorized">Shizuku permission required</string>
+    <string name="shizuku_denied">Shizuku permission denied</string>
+    <string name="shizuku_root">Shizuku authorized · Root</string>
+    <string name="shizuku_shell">Shizuku authorized · ADB</string>
+    <string name="shizuku_ready">Shizuku is authorized and connected.</string>
+    <string name="shizuku_help">Start Shizuku and authorize this app. ADB mode can collect dumpsys but cannot read Root-only raw history; these batches remain incomplete. Usage access is still required. Collection uses only the selected authorization method.</string>
+    <string name="shizuku_unavailable_help">Install or open Shizuku, start its service, then return and check again.</string>
+    <string name="shizuku_denied_help">Allow ScreenTime Tracker in Shizuku’s authorized applications, then return.</string>
 </resources>

@@ -45,6 +45,7 @@ class Collector(private val context: Context) {
             val id = UUID.randomUUID().toString()
             val started = System.currentTimeMillis()
             val deviceId = settings.id
+            val privilegeMode = settings.privilegeMode
             val day = Instant.ofEpochMilli(started).atZone(ZoneId.of("UTC")).toLocalDate()
             val destination = root.resolve("$deviceId/$day/$id")
             val temp = context.filesDir.resolve("pending/$id").apply { mkdirs() }
@@ -54,7 +55,7 @@ class Collector(private val context: Context) {
                 check(StatFs(context.filesDir.path).availableBytes >= 64L * 1024 * 1024) { context.getString(R.string.error_space) }
                 val errors = JSONObject()
                 val packages = linkedSetOf<String>()
-                fun source(name: String, action: (File) -> Unit) {
+                suspend fun source(name: String, action: suspend (File) -> Unit) {
                     try { action(temp.resolve(name)) } catch (e: Exception) {
                         errors.put(name, e.message ?: e.javaClass.simpleName)
                         // Keep any partial source as evidence, explicitly marked unavailable.
@@ -100,13 +101,19 @@ class Collector(private val context: Context) {
                 }
                 val user = Process.myUid() / 100000
                 source("root-usagestats.tar") { file ->
-                    check(Shell.getShell().isRoot) { "Root access denied" }
-                    rootFile(file, "tar -cf ${quote(file.path)} -C / data/system/usagestats data/system_ce/$user/usagestats")
+                    if (privilegeMode == "shizuku") ShizukuAccess.writeSource(context, file.name, user, file)
+                    else {
+                        check(Shell.getShell().isRoot) { "Root access denied" }
+                        rootFile(file, "tar -cf ${quote(file.path)} -C / data/system/usagestats data/system_ce/$user/usagestats")
+                    }
                     check(file.length() > 0) { "Empty root archive" }
                 }
                 source("dumpsys-usagestats.txt") { file ->
-                    check(Shell.getShell().isRoot) { "Root access denied" }
-                    rootFile(file, "dumpsys usagestats > ${quote(file.path)}")
+                    if (privilegeMode == "shizuku") ShizukuAccess.writeSource(context, file.name, user, file)
+                    else {
+                        check(Shell.getShell().isRoot) { "Root access denied" }
+                        rootFile(file, "dumpsys usagestats > ${quote(file.path)}")
+                    }
                     check(file.length() > 0) { "Empty dumpsys" }
                 }
                 val finished = System.currentTimeMillis()
@@ -117,6 +124,7 @@ class Collector(private val context: Context) {
                     .put("utc_offset_seconds", ZoneId.systemDefault().rules.getOffset(Instant.ofEpochMilli(started)).totalSeconds)
                     .put("query_start_ms", range.startMs).put("query_end_ms", range.endMs)
                     .put("automatic", automatic)
+                    .put("privilege_backend", privilegeMode)
                     .put("capture_started", Instant.ofEpochMilli(started).toString()).put("capture_finished", Instant.ofEpochMilli(finished).toString())
                     .put("status", status).put("source_errors", errors)
                     .put("limitations", "Current Android user only. Root snapshot is a live best-effort copy; not transactional. Empty API data does not establish zero usage. Raw snapshot and dumpsys include all retained history and may include other users; query range applies to Usage APIs only.")

@@ -4,6 +4,14 @@ Android 系统使用数据采集器。此仓库只包含 Android App；不开发
 
 当前实现支持 UsageStats / UsageEvents 采集、Root 原始备份、不可覆盖的本地批次、SHA-256 清单、ZIP 导出、设备身份恢复与定期采集。WebDAV 同步留待 NAS 可连接后接入。
 
+## Shizuku 授权
+
+在「设置 → 采集授权方式」选择 Shizuku，先在 Shizuku 管理器启动服务，再点击「授权 / 检查 Shizuku」并允许本应用。使用情况访问权限仍需在 Android 设置中开启。首页显示当前连接、授权和 Root / ADB 身份；选择会保存，手动和后台采集均使用这一方式，不自动切回 Root。
+
+Shizuku 以 Root 身份启动时可采集全部五个源文件；以 ADB 身份启动时可保存 Usage API、包名和 dumpsys，但无法读取 Root 原始目录。缺少原始快照的批次标为 incomplete，保留其余证据且不推进完整后台采集游标。Shizuku 停止、授权被拒绝或连接失败时同样保留批次及错误；启动服务或重新授权后再采集。
+
+归档清单中的 `privilege_backend` 记录 `root` / `shizuku`，旧归档仍可校验。Shizuku UserService 只提供固定的 tar / dumpsys 采集，数据通过文件描述符写回本应用，不开放任意命令执行。
+
 设计见 [Android 设计方案](docs/superpowers/specs/2026-12-10-android-collector-design.md)。
 
 ## 数据与隐私
@@ -23,11 +31,11 @@ Android 系统使用数据采集器。此仓库只包含 Android App；不开发
 
 ## 构建与验证
 
-需要 JDK 17+、Android SDK 36。将本机 SDK 路径配置到不提交的 `local.properties`。
+需要 JDK 17+、Android SDK 36、Build Tools 36.0.0。将本机 SDK 路径配置到不提交的 `local.properties`。
 
 ```powershell
 .\gradlew.bat testDebugUnitTest lintDebug assembleDebug
-.\gradlew.bat connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+.\gradlew.bat connectedDebugAndroidTest '-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true'
 ```
 
 实机测试需要已连接且已解锁的 Root 设备、App Root 授权与 Usage Access 权限。保留上述参数以免测试结束自动卸载应用并清除本地数据。测试会创建真实批次及本地 ZIP，并临时关闭再恢复本 App 的 Usage Access 以验证拒绝权限场景。

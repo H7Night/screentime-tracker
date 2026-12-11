@@ -8,6 +8,8 @@ plugins {
 android {
     namespace = "io.github.h7night.screentime"
     compileSdk = 36
+    // 35.0.0 AIDL emits unescaped Windows paths in Java comments (\u becomes a Unicode escape).
+    buildToolsVersion = "36.0.0"
     defaultConfig {
         applicationId = "io.github.h7night.screentime"
         minSdk = 26
@@ -16,7 +18,7 @@ android {
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; aidl = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     lint { enable += "MissingTranslation" }
 }
@@ -36,6 +38,8 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.3")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("com.github.topjohnwu.libsu:core:6.0.0")
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

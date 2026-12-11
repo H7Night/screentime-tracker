@@ -27,10 +27,10 @@ Android 系统使用数据采集器。此仓库只包含 Android App；不开发
 
 ```powershell
 .\gradlew.bat testDebugUnitTest lintDebug assembleDebug
-.\gradlew.bat connectedDebugAndroidTest
+.\gradlew.bat connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
 ```
 
-实机测试需要已连接且已解锁的 Root 设备、App Root 授权与 Usage Access 权限。测试会创建真实批次及本地 ZIP，并临时关闭再恢复本 App 的 Usage Access 以验证拒绝权限场景。
+实机测试需要已连接且已解锁的 Root 设备、App Root 授权与 Usage Access 权限。保留上述参数以免测试结束自动卸载应用并清除本地数据。测试会创建真实批次及本地 ZIP，并临时关闭再恢复本 App 的 Usage Access 以验证拒绝权限场景。
 
 调试 APK：`app/build/outputs/apk/debug/app-debug.apk`。调试签名用于本机验证，未配置发布签名。
 

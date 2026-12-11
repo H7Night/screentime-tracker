@@ -16,7 +16,7 @@ Android 系统使用数据采集器。此仓库包含 Android App 和可选增�
 
 模块独立运行，无需授予 Tracker Root。每小时和管理器动作按钮可生成原始 UsageStats + dumpsys 快照，保存在用户可见的 `Documents/ScreenTime/EnhancedBackup`，不会把归档写入根分区或模块安装目录。默认备份预算 1 GiB、最低剩余空间 1 GiB，内容相同的文件以硬链接去重；达到限制时暂停，不自动删除历史文件。
 
-构建：`python scripts/build_module.py`。安装包：`module/build/screentime-enhanced-backup-v0.1.0.zip`。在 Magisk / KernelSU 管理器中安装。KernelSU 已通过实机安装测试；Magisk 未做实机验证。启用该独立模块时，可以将 App 内增强备份设为关闭，避免重复保存。
+构建：`python scripts/build_module.py`。安装包：`module/build/screentime-enhanced-backup-v0.1.0.zip`。在 Magisk / KernelSU 管理器中安装。KernelSU 已通过实机安装和重启自启验收；Magisk 未做实机验证。启用该独立模块时，可以将 App 内增强备份设为关闭，避免重复保存。
 
 详见[模块说明](module/README.md)。模块归档是独立的增强备份格式，不是 Tracker 普通使用数据 ZIP，当前不自动导入 NAS 或 AW。
 

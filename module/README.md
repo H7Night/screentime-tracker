@@ -10,7 +10,7 @@ python scripts/build_module.py
 
 将 `module/build/screentime-enhanced-backup-v0.1.0.zip` 复制到手机，在管理器中安装并启用。首次安装后需重启，让管理器启用开机脚本和动作按钮。脚本等待系统启动且主用户完成首次解锁，然后立即备份，之后每小时一次。动作按钮执行一次备份。
 
-本轮未重启手机：已从 KernelSU 待生效目录手动启动同一后台脚本并生成快照；开机自启待重启后复核，不将此项记为已通过。
+已完成 KernelSU 重启后验收：正式模块目录的 worker 自动运行，主用户解锁后自动生成完整快照，取回电脑后的大小、SHA-256 和 tar 可读性校验通过。此次检查没有手动启动 worker 或触发快照。小时级循环与长时间运行仍需后续观察。
 
 无需启用 LSPosed/Vector hook，无 `/system` 挂载、系统属性修改或 SELinux 放宽规则。手机已有 Vector，但本轮选择不依赖系统内部 hook 点的独立备份路径。
 

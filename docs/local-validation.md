@@ -80,3 +80,12 @@
 - Android 系统 shell 启动外部命令时导致文件描述符锁不可用；改为 Root 管理器 BusyBox shell，并在命令子进程中关闭继承的锁描述符，避免 timeout 监控进程短暂占锁影响下一轮。
 - 当前 Android 17 不支持 `cmd user is-user-unlocked`；改用实机确认可用的 `am get-started-user-state 0` 检查 RUNNING_UNLOCKED。
 - 手机锁屏导致界面用例等待，USB 连接两次中断；解锁、重连后继续完成验收，测试结束恢复插电常亮设置原值 0。
+
+## 2026-12-11 用户重启后验收
+
+- 用户重启手机后，通过 ADB 只读检查；本轮没有手动启动模块、动作脚本或触发备份。
+- 系统启动完成，主用户为 RUNNING_UNLOCKED。正式 `/data/adb/modules/screentime_enhanced_backup` 中的程序文件与本机 ZIP 的运行文件逐字节一致；安装后被管理器删除的 customize.sh 不参与运行文件核对。
+- 新 worker 的命令行指向正式模块目录，进程已运行约一分钟，不是重启前从 modules_update 手动启动的进程。
+- 按 `/proc/stat` 的 btime 比对，已自动生成一份本次启动后的 complete 快照。最新状态时间为 2026-12-11T03:45:04Z。下载后核对两个源文件的大小、SHA-256 和原始 tar 可读性均通过。
+- 共享路径仍可读取，所有增强快照（含保留的验收样本）合计约 10 MiB；根分区仍剩约 75 MiB，用户数据分区约剩 141 GiB。App 内增强方式仍为 none，正常采集不依赖模块状态。
+- 开机自启验收通过。小时级循环、多日运行和 Magisk 实际环境仍未做长期验证。

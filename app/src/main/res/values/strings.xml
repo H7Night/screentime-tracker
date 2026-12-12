@@ -19,7 +19,7 @@
     <string name="archive_storage">Archive storage</string>
     <string name="capture_records">Capture records</string>
     <string name="recent_tasks">Recent local tasks</string>
-    <string name="no_sync_note">Showing collection tasks. NAS sync is not connected yet.</string>
+    <string name="no_sync_note">Showing collection tasks. Upload the latest batch from Settings.</string>
     <string name="device_configuration">Device configuration</string>
     <string name="edit">Edit</string>
     <string name="connection_status">Connection</string>
@@ -63,7 +63,7 @@
     <string name="local_mode">Local export mode</string>
     <string name="local_help">Archives remain on this phone. Export a verified ZIP to your computer. NAS connection is unavailable in this stage.</string>
     <string name="webdav">WebDAV</string>
-    <string name="webdav_help">Network sync will be connected after local export is verified and NAS credentials are available.</string>
+    <string name="webdav_help">Upload the latest complete batch and check the NAS receipt. Select a CA certificate for a private HTTPS endpoint.</string>
     <string name="complete">Complete</string>
     <string name="incomplete">Incomplete</string>
     <string name="failed">Failed</string>
@@ -91,4 +91,12 @@
     <string name="capture_backup_warning">Collection completed. Optional enhanced backup is incomplete; see batch details.</string>
     <string name="shizuku_unavailable_help">Install or open Shizuku, start its service, then return and check again.</string>
     <string name="shizuku_denied_help">Allow ScreenTime Tracker in Shizuku’s authorized applications, then return.</string>
+    <string name="webdav_url">HTTPS WebDAV URL</string>
+    <string name="webdav_user">WebDAV username</string>
+    <string name="webdav_password">WebDAV password</string>
+    <string name="webdav_pick_ca">Select NAS CA certificate</string>
+    <string name="webdav_ca_selected">NAS CA selected · Change</string>
+    <string name="webdav_upload_latest">Upload latest batch</string>
+    <string name="webdav_no_batch">No complete batch yet</string>
+    <string name="webdav_uploaded">NAS archive confirmed</string>
 </resources>

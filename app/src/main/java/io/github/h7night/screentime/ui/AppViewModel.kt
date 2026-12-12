@@ -121,6 +121,18 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
         }
         messages.send(if (backupIncomplete) text(R.string.capture_backup_warning) else getApplication<Application>().getString(R.string.capture_result, text(status)))
     }
+    fun uploadLatest(endpoint: String, username: String, password: String, ca: Uri?) = action {
+        withContext(Dispatchers.IO) {
+            val batch = collector.dao.all().filter { it.status == "complete" }.maxByOrNull { it.createdMs }
+                ?: error(text(R.string.webdav_no_batch))
+            val resolver = getApplication<Application>().contentResolver
+            val remote = if (ca == null) WebDav(endpoint, username, password, null)
+                else requireNotNull(resolver.openInputStream(ca)).use { WebDav(endpoint, username, password, it) }
+            remote.upload(File(batch.path))
+        }
+        messages.send(text(R.string.webdav_uploaded))
+    }
+
     fun export(uri: Uri, id: String?) = action {
         withContext(Dispatchers.IO) {
             val resolver = getApplication<Application>().contentResolver

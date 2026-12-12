@@ -7,6 +7,9 @@ plugins {
 }
 android {
     namespace = "io.github.h7night.screentime"
+    providers.environmentVariable("SCREENTIME_DEV_KEYSTORE").orNull?.let { sharedKey ->
+        signingConfigs.getByName("debug").storeFile = file(sharedKey)
+    }
     compileSdk = 36
     // 35.0.0 AIDL emits unescaped Windows paths in Java comments (\u becomes a Unicode escape).
     buildToolsVersion = "36.0.0"
@@ -25,6 +28,7 @@ android {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation(platform("androidx.compose:compose-bom:2025.11.00"))
     implementation("androidx.compose.material3:material3:1.5.0-alpha08")
     implementation("androidx.compose.ui:ui")

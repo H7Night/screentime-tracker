@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
@@ -177,11 +178,7 @@ private enum class Tab(val title: Int, val route: Any) {
                         }
                     }
                     Caption(stringResource(R.string.webdav))
-                    Panel {
-                        MetricRow(stringResource(R.string.connection_status), stringResource(R.string.not_configured))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Caption(stringResource(R.string.webdav_help))
-                    }
+                    WebDavPanel(vm, busy, batches.any { it.status == "complete" })
                     Caption(stringResource(R.string.automation))
                     Panel {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -235,6 +232,32 @@ private fun shizukuStatusText(status: ShizukuStatus) = when (status) {
     ShizukuStatus.SHELL -> R.string.shizuku_shell
 }
 private fun time(value: Long) = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(value))
+@Composable
+private fun WebDavPanel(vm: AppViewModel, busy: Boolean, hasBatch: Boolean) {
+    var endpoint by rememberSaveable { mutableStateOf("") }
+    var username by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var ca by remember { mutableStateOf<android.net.Uri?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) ca = uri
+    }
+    Panel {
+        Caption(stringResource(R.string.webdav_help))
+        OutlinedTextField(endpoint, { endpoint = it }, label = { Text(stringResource(R.string.webdav_url)) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+        OutlinedTextField(username, { username = it }, label = { Text(stringResource(R.string.webdav_user)) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+        OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.webdav_password)) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
+            visualTransformation = PasswordVisualTransformation())
+        ActionButton(stringResource(if (ca == null) R.string.webdav_pick_ca else R.string.webdav_ca_selected),
+            { picker.launch(arrayOf("*/*")) }, !busy)
+        ActionButton(stringResource(R.string.webdav_upload_latest),
+            { vm.uploadLatest(endpoint, username, password, ca) },
+            !busy && hasBatch && endpoint.isNotBlank() && username.isNotBlank() && password.isNotEmpty())
+    }
+}
+
 @Composable private fun BatchRow(batch: Batch, showExport: Boolean, enabled: Boolean, onExport: () -> Unit) {
     var expanded by rememberSaveable(batch.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

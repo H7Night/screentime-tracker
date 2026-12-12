@@ -62,3 +62,7 @@ Android 系统使用数据采集器。此仓库包含 Android App 和可选增�
 - 不生成会话分析、ActivityWatch 事件或 NAS 端程序。
 
 字体授权见 `third_party/fonts/`。应用自带紫色统计线条自适应图标，支持 Android 13+ 主题图标。
+
+## 共享开发签名
+
+在受信任的开发机上，把同一份 Android Dev keystore 放在私有目录，并通过 `SCREENTIME_DEV_KEYSTORE` 指定其本地路径。该配置沿用 Android 的 debug key 约定，适用于调试包。换机器前用 `apksigner verify --print-certs` 比对 APK 的签名证书 SHA-256。keystore 通过私有通道分发，Git 仓库只保留构建配置。

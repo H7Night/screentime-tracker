@@ -17,7 +17,7 @@
     <string name="archive_storage">归档存储占用</string>
     <string name="capture_records">采集记录</string>
     <string name="recent_tasks">最近本地任务</string>
-    <string name="no_sync_note">当前展示采集任务，NAS 同步尚未接入。</string>
+    <string name="no_sync_note">这里显示采集任务。可在设置中上传最近批次。</string>
     <string name="device_configuration">设备配置</string>
     <string name="edit">编辑</string>
     <string name="connection_status">连接状态</string>
@@ -61,7 +61,7 @@
     <string name="local_mode">本地导出模式</string>
     <string name="local_help">归档保存在手机上，可将经过校验的 ZIP 导出到电脑。本阶段暂未连接 NAS。</string>
     <string name="webdav">WebDAV</string>
-    <string name="webdav_help">本地导出验证完成且 NAS 凭据可用后，再接入网络同步。</string>
+    <string name="webdav_help">上传最近一个完整批次并检查 NAS 回执。使用自签 HTTPS 时请选择 NAS 的 CA 证书。</string>
     <string name="complete">完整</string>
     <string name="incomplete">不完整</string>
     <string name="failed">失败</string>
@@ -89,4 +89,12 @@
     <string name="capture_backup_warning">普通采集已完成，可选增强备份不完整，请查看批次详情。</string>
     <string name="shizuku_unavailable_help">请安装或打开 Shizuku，启动服务后返回重试。</string>
     <string name="shizuku_denied_help">请在 Shizuku 的已授权应用中允许 ScreenTime Tracker，然后返回。</string>
+    <string name="webdav_url">HTTPS WebDAV 地址</string>
+    <string name="webdav_user">WebDAV 用户名</string>
+    <string name="webdav_password">WebDAV 密码</string>
+    <string name="webdav_pick_ca">选择 NAS CA 证书</string>
+    <string name="webdav_ca_selected">已选择 NAS CA · 更换</string>
+    <string name="webdav_upload_latest">上传最近批次</string>
+    <string name="webdav_no_batch">暂无完整批次</string>
+    <string name="webdav_uploaded">NAS 已确认归档</string>
 </resources>

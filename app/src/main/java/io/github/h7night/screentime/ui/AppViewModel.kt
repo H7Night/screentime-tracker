@@ -50,6 +50,7 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
     val latestEvents = MutableStateFlow<Int?>(null)
     val deviceName = MutableStateFlow(settings.name)
     val autoCapture = MutableStateFlow(settings.automatic)
+    val captureInterval = MutableStateFlow(settings.captureIntervalMinutes)
     val webDavSettings = WebDavSettings(application)
     val webDav = MutableStateFlow(readWebDav())
     private val messages = Channel<String>(Channel.BUFFERED)
@@ -64,7 +65,7 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
         Shizuku.addRequestPermissionResultListener(permissionResult)
         action {
             collector.recover()
-            CaptureWorker.schedule(application, settings.automatic)
+            CaptureWorker.schedule(application, settings.automatic, settings.captureIntervalMinutes)
             WebDavSyncWorker.schedule(application, webDavSettings.scheduled, webDavSettings.intervalMinutes)
             loaded.value = true
         }
@@ -213,8 +214,15 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
     }
     fun saveName(value: String) = action { withContext(Dispatchers.IO) { settings.name = value }; deviceName.value = settings.name; messages.send(text(R.string.saved)) }
     fun automatic(value: Boolean) = action {
-        withContext(Dispatchers.IO) { settings.automatic = value; CaptureWorker.schedule(getApplication(), value) }
+        withContext(Dispatchers.IO) { settings.automatic = value; CaptureWorker.schedule(getApplication(), value, settings.captureIntervalMinutes) }
         autoCapture.value = value
+    }
+    fun setCaptureInterval(minutes: Int) = action {
+        withContext(Dispatchers.IO) {
+            settings.captureIntervalMinutes = minutes
+            if (settings.automatic) CaptureWorker.schedule(getApplication(), true, settings.captureIntervalMinutes)
+        }
+        captureInterval.value = settings.captureIntervalMinutes
     }
     fun exportIdentity(uri: Uri) = action {
         withContext(Dispatchers.IO) {

@@ -30,7 +30,7 @@ import androidx.navigation.compose.*
 import io.github.h7night.screentime.R
 import io.github.h7night.screentime.data.Batch
 import io.github.h7night.screentime.data.ShizukuStatus
-import io.github.h7night.screentime.data.WebDavIntervals
+import io.github.h7night.screentime.data.IntervalChoices
 import io.github.h7night.screentime.ui.component.*
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -64,6 +64,7 @@ private enum class Tab(val title: Int, val route: Any) {
     val eventCount by vm.latestEvents.collectAsStateWithLifecycle()
     val deviceName by vm.deviceName.collectAsStateWithLifecycle()
     val automatic by vm.autoCapture.collectAsStateWithLifecycle()
+    val captureInterval by vm.captureInterval.collectAsStateWithLifecycle()
     val webDav by vm.webDav.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.feedback.collect { snackbar.showSnackbar(it) } }
@@ -188,6 +189,14 @@ private enum class Tab(val title: Int, val route: Any) {
                             Switch(checked = automatic, onCheckedChange = vm::automatic, enabled = !busy)
                         }
                         Caption(stringResource(R.string.background_help))
+                        Caption(stringResource(R.string.capture_interval))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            IntervalChoices.forEach { minutes ->
+                                FilterChip(selected = captureInterval == minutes, onClick = { vm.setCaptureInterval(minutes) },
+                                    enabled = !busy && automatic,
+                                    label = { Text(stringResource(R.string.sync_interval_minutes, minutes)) })
+                            }
+                        }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -197,7 +206,7 @@ private enum class Tab(val title: Int, val route: Any) {
                             Switch(checked = webDav.scheduled, onCheckedChange = vm::setScheduled, enabled = !busy)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            WebDavIntervals.forEach { minutes ->
+                            IntervalChoices.forEach { minutes ->
                                 FilterChip(selected = webDav.intervalMinutes == minutes, onClick = { vm.setInterval(minutes) },
                                     enabled = !busy && webDav.scheduled,
                                     label = { Text(stringResource(R.string.sync_interval_minutes, minutes)) })

@@ -57,7 +57,8 @@
     <string name="confirm">Confirm</string>
     <string name="cancel">Cancel</string>
     <string name="background">Automatic collection</string>
-    <string name="background_help">Runs approximately every 15 minutes. Android may delay background work. Raw archives are never deleted automatically.</string>
+    <string name="background_help">Runs automatically in the background. Android may delay work. Raw archives are never deleted automatically.</string>
+    <string name="capture_interval">Collection interval</string>
     <string name="local_mode">Local export mode</string>
     <string name="local_help">Archives remain on this phone. Export a verified ZIP to your computer. NAS connection is unavailable in this stage.</string>
     <string name="webdav">WebDAV</string>

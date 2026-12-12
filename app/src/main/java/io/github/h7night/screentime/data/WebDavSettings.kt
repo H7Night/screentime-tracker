@@ -25,8 +25,8 @@ class WebDavSettings(context: Context) {
         get() = prefs.getBoolean("scheduled", false)
         set(value) { check(prefs.edit().putBoolean("scheduled", value).commit()) }
     var intervalMinutes: Int
-        get() = webDavInterval(prefs.getInt("interval_minutes", 30))
-        set(value) { check(prefs.edit().putInt("interval_minutes", webDavInterval(value)).commit()) }
+        get() = normalizeInterval(prefs.getInt("interval_minutes", 30))
+        set(value) { check(prefs.edit().putInt("interval_minutes", normalizeInterval(value)).commit()) }
     var lastSyncMs: Long
         get() = prefs.getLong("last_sync_ms", 0)
         private set(value) { check(prefs.edit().putLong("last_sync_ms", value).commit()) }

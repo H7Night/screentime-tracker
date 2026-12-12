@@ -55,7 +55,8 @@
     <string name="confirm">确认</string>
     <string name="cancel">取消</string>
     <string name="background">自动采集</string>
-    <string name="background_help">约每 15 分钟运行一次，Android 可能延迟后台任务。原始归档不会自动删除。</string>
+    <string name="background_help">后台自动运行，Android 可能延迟任务。原始归档不会自动删除。</string>
+    <string name="capture_interval">采集间隔</string>
     <string name="local_mode">本地导出模式</string>
     <string name="local_help">归档保存在手机上，可将经过校验的 ZIP 导出到电脑。本阶段暂未连接 NAS。</string>
     <string name="webdav">WebDAV</string>

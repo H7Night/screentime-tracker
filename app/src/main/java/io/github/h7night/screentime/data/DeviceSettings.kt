@@ -20,6 +20,9 @@ class DeviceSettings(context: Context) {
     var automatic: Boolean
         get() = prefs.getBoolean("automatic", false)
         set(value) { check(prefs.edit().putBoolean("automatic", value).commit()) }
+    var captureIntervalMinutes: Int
+        get() = normalizeInterval(prefs.getInt("capture_interval_minutes", 15))
+        set(value) { check(prefs.edit().putInt("capture_interval_minutes", normalizeInterval(value)).commit()) }
     var privilegeMode: String
         get() = prefs.getString("privilege_mode", "none")!!
         set(value) { require(value in setOf("none", "root", "shizuku")); check(prefs.edit().putString("privilege_mode", value).commit()) }

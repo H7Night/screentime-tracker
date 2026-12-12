@@ -1,7 +1,7 @@
 package io.github.h7night.screentime
 
 import io.github.h7night.screentime.data.webDavBase
-import io.github.h7night.screentime.data.webDavInterval
+import io.github.h7night.screentime.data.normalizeInterval
 import io.github.h7night.screentime.data.webDavTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -29,10 +29,10 @@ class WebDavEndpointTest {
     }
 
     @Test fun snapsIntervalsToOfferedValues() {
-        assertEquals(15, webDavInterval(0))
-        assertEquals(15, webDavInterval(10))
-        assertEquals(30, webDavInterval(31))
-        assertEquals(60, webDavInterval(50))
-        assertEquals(120, webDavInterval(600))
+        assertEquals(15, normalizeInterval(0))
+        assertEquals(15, normalizeInterval(10))
+        assertEquals(30, normalizeInterval(31))
+        assertEquals(60, normalizeInterval(50))
+        assertEquals(120, normalizeInterval(600))
     }
 }

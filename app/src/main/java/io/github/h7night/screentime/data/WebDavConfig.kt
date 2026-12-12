@@ -21,7 +21,7 @@ internal fun webDavBase(endpoint: String): String {
     return endpoint.trim().trimEnd('/')
 }
 
-internal val WebDavIntervals = listOf(15, 30, 60, 120)
+internal val IntervalChoices = listOf(15, 30, 60, 120)
 
 /** Keeps a stored interval on the closest value offered by the settings screen. */
-internal fun webDavInterval(minutes: Int): Int = WebDavIntervals.minBy { kotlin.math.abs(it - minutes) }
+internal fun normalizeInterval(minutes: Int): Int = IntervalChoices.minBy { kotlin.math.abs(it - minutes) }

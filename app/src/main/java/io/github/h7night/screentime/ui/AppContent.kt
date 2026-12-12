@@ -30,6 +30,7 @@ import androidx.navigation.compose.*
 import io.github.h7night.screentime.R
 import io.github.h7night.screentime.data.Batch
 import io.github.h7night.screentime.data.ShizukuStatus
+import io.github.h7night.screentime.data.WebDavIntervals
 import io.github.h7night.screentime.ui.component.*
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -58,11 +59,12 @@ private enum class Tab(val title: Int, val route: Any) {
     val rootGranted by vm.rootGranted.collectAsStateWithLifecycle()
     val privilegeMode by vm.privilegeMode.collectAsStateWithLifecycle()
     val shizukuStatus by vm.shizukuStatus.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshShizuku() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshShizuku(); vm.refreshWebDav() }
     val archiveBytes by vm.archiveBytes.collectAsStateWithLifecycle()
     val eventCount by vm.latestEvents.collectAsStateWithLifecycle()
     val deviceName by vm.deviceName.collectAsStateWithLifecycle()
     val automatic by vm.autoCapture.collectAsStateWithLifecycle()
+    val webDav by vm.webDav.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.feedback.collect { snackbar.showSnackbar(it) } }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -115,7 +117,7 @@ private enum class Tab(val title: Int, val route: Any) {
                         LineIcon(if (granted) 5 else 6); Spacer(Modifier.width(8.dp))
                         Text(stringResource(if (privilegeMode == "shizuku") shizukuStatusText(shizukuStatus) else when(rootGranted) { true -> R.string.root_ok; false -> R.string.root_retry; null -> R.string.root_unknown }))
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { LineIcon(6); Caption(stringResource(R.string.nas_unconfigured)) }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { LineIcon(if (webDav.configured) 5 else 6); Caption(stringResource(if (webDav.configured) R.string.nas_configured else R.string.nas_unconfigured)) }
                     Spacer(Modifier.height(4.dp))
                     ActionButton(stringResource(if (busy) R.string.collecting else R.string.collect_now), { val today = LocalDate.now().toString(); vm.capture(today, today) }, !busy)
                     ActionButton(stringResource(R.string.export_history), { nav.navigate(Batches) }, !busy)
@@ -178,7 +180,7 @@ private enum class Tab(val title: Int, val route: Any) {
                         }
                     }
                     Caption(stringResource(R.string.webdav))
-                    WebDavPanel(vm, busy, batches.any { it.status == "complete" })
+                    WebDavPanel(vm, webDav, busy, batches.any { it.status == "complete" })
                     Caption(stringResource(R.string.automation))
                     Panel {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -187,7 +189,24 @@ private enum class Tab(val title: Int, val route: Any) {
                         }
                         Caption(stringResource(R.string.background_help))
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        MetricRow(stringResource(R.string.auto_sync), stringResource(R.string.not_available))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.auto_sync), style = MaterialTheme.typography.bodyLarge)
+                                Caption(stringResource(R.string.sync_help))
+                            }
+                            Switch(checked = webDav.scheduled, onCheckedChange = vm::setScheduled, enabled = !busy)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            WebDavIntervals.forEach { minutes ->
+                                FilterChip(selected = webDav.intervalMinutes == minutes, onClick = { vm.setInterval(minutes) },
+                                    enabled = !busy && webDav.scheduled,
+                                    label = { Text(stringResource(R.string.sync_interval_minutes, minutes)) })
+                            }
+                        }
+                        MetricRow(stringResource(R.string.sync_last), syncStatusText(webDav))
+                        if (webDav.lastResult == "error" && webDav.lastError.isNotEmpty()) {
+                            Text(webDav.lastError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             }
@@ -233,14 +252,27 @@ private fun shizukuStatusText(status: ShizukuStatus) = when (status) {
 }
 private fun time(value: Long) = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(value))
 @Composable
-private fun WebDavPanel(vm: AppViewModel, busy: Boolean, hasBatch: Boolean) {
-    var endpoint by rememberSaveable { mutableStateOf("") }
-    var username by rememberSaveable { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+private fun syncStatusText(webDav: WebDavUiState): String {
+    val status = stringResource(when (webDav.lastResult) {
+        "" -> R.string.sync_never
+        "ok" -> R.string.sync_ok
+        "unreachable" -> R.string.sync_unreachable
+        "no_batch" -> R.string.sync_no_batch
+        else -> R.string.sync_failed
+    })
+    return if (webDav.lastSyncMs == 0L) status else "${time(webDav.lastSyncMs)} · $status"
+}
+
+@Composable
+private fun WebDavPanel(vm: AppViewModel, webDav: WebDavUiState, busy: Boolean, hasBatch: Boolean) {
+    var endpoint by rememberSaveable(webDav.endpoint) { mutableStateOf(webDav.endpoint) }
+    var username by rememberSaveable(webDav.username) { mutableStateOf(webDav.username) }
+    var password by remember(webDav.password) { mutableStateOf(webDav.password) }
     var ca by remember { mutableStateOf<android.net.Uri?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) ca = uri
     }
+    val ready = endpoint.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
     Panel {
         Caption(stringResource(R.string.webdav_help))
         OutlinedTextField(endpoint, { endpoint = it }, label = { Text(stringResource(R.string.webdav_url)) },
@@ -250,11 +282,12 @@ private fun WebDavPanel(vm: AppViewModel, busy: Boolean, hasBatch: Boolean) {
         OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.webdav_password)) },
             modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
             visualTransformation = PasswordVisualTransformation())
-        ActionButton(stringResource(if (ca == null) R.string.webdav_pick_ca else R.string.webdav_ca_selected),
+        ActionButton(stringResource(if (ca != null || webDav.hasCa) R.string.webdav_ca_selected else R.string.webdav_pick_ca),
             { picker.launch(arrayOf("*/*")) }, !busy)
+        ActionButton(stringResource(R.string.webdav_save), { vm.saveWebDav(endpoint, username, password, ca) }, !busy && ready)
         ActionButton(stringResource(R.string.webdav_upload_latest),
             { vm.uploadLatest(endpoint, username, password, ca) },
-            !busy && hasBatch && endpoint.isNotBlank() && username.isNotBlank() && password.isNotEmpty())
+            !busy && hasBatch && ready)
     }
 }
 

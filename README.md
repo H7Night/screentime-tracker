@@ -2,7 +2,7 @@
 
 Android 系统使用数据采集器。此仓库包含 Android App 和可选增强备份模块；NAS 服务位于独立仓库。
 
-当前实现支持 UsageStats / UsageEvents 采集、Root 原始备份、不可覆盖的本地批次、SHA-256 清单、ZIP 导出、设备身份恢复与定期采集。WebDAV 同步留待 NAS 可连接后接入。
+当前实现支持 UsageStats / UsageEvents 采集、Root 原始备份、不可覆盖的本地批次、SHA-256 清单、ZIP 导出、设备身份恢复、定期采集，以及带 CA 固定和回执校验的 HTTPS WebDAV 上传。WebDAV 地址、账号、密码与 CA 会保存在应用私有存储，可选择 15 / 30 / 60 / 120 分钟定时同步：后台任务先探测 NAS 主机端口，能连接时才上传最近一个完整批次。
 
 ## Shizuku 授权
 
@@ -31,7 +31,8 @@ Android 系统使用数据采集器。此仓库包含 Android App 和可选增�
 1. 安装调试 APK，在系统设置允许使用情况访问权限；普通采集无需 Root。需要增强备份时再选择模块、Shizuku 或 App Root 方式。
 2. 在「采集」页输入起止日期，执行采集。结束日期包含当天，使用手机时区。
 3. 在「数据」页的批次列表确认完整性，点击「导出 ZIP」，通过系统文件选择器保存。
-4. 将 ZIP 复制到电脑，执行 `python scripts/verify_export.py <导出包.zip>` 独立校验。
+4. 在「设置」的 WebDAV 区保存地址、账号、密码和 NAS CA，点击「保存连接」；「上传最近批次」会先探测 NAS 主机端口，再上传并等待回执。打开「自动同步」并选择 15 / 30 / 60 / 120 分钟，可在能连接 NAS 时自动补传尚未归档的批次。
+5. 将 ZIP 复制到电脑，执行 `python scripts/verify_export.py <导出包.zip>` 独立校验。
 
 修改设备名称不改变 UUID；重装或清除数据前请先导出设备身份，之后只恢复本机自己的身份。
 
@@ -54,8 +55,10 @@ Android 系统使用数据采集器。此仓库包含 Android App 和可选增�
 
 - Kotlin / Jetpack Compose / Material 3，采用自有 Line 主题。
 - Room 保存批次、采集游标与操作日志；libsu 执行 Root 操作。
-- WorkManager 定期采集；OkHttp 用于后续 WebDAV 同步。
+- WorkManager 定期采集与定时同步；OkHttp 执行 WebDAV 上传。
 - 后台约每 15 分钟运行一次，Android 可能延迟；关闭自动采集不会删除已有数据。
+- 定时同步只在配置的主机端口可连接时上传最近一个完整批次；上传成功的回执哈希被 NAS 与 App 双向校验。
+- WebDAV 凭据保存在应用私有 SharedPreferences，开启 CA 固定后证书副本保存在应用私有目录；系统备份已关闭。
 - 失败或不完整批次保留证据；只有连续的普通采集完整后台批次推进后台游标，增强备份状态独立记录，手动补采不跳过离线空窗。
 - Root 快照和 dumpsys 保存仍可读的系统历史，日期过滤仅用于 Usage API；系统已清理的历史无法恢复。
 - 原始归档不自动删除；长期运行需手动管理存储空间。恢复时会校验历史文件，耗时随归档增长。

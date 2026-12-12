@@ -9,6 +9,7 @@ import io.github.h7night.screentime.R
 import io.github.h7night.screentime.data.*
 import rikka.shizuku.Shizuku
 import io.github.h7night.screentime.worker.CaptureWorker
+import io.github.h7night.screentime.worker.WebDavSyncWorker
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
@@ -17,6 +18,19 @@ import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.ZoneId
 import java.io.File
+
+data class WebDavUiState(
+    val endpoint: String = "",
+    val username: String = "",
+    val password: String = "",
+    val hasCa: Boolean = false,
+    val scheduled: Boolean = false,
+    val intervalMinutes: Int = 30,
+    val lastSyncMs: Long = 0,
+    val lastResult: String = "",
+    val lastError: String = "",
+    val configured: Boolean = false,
+)
 
 class AppViewModel(application: Application, private val state: SavedStateHandle) : AndroidViewModel(application) {
     val collector = Collector(application)
@@ -36,6 +50,8 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
     val latestEvents = MutableStateFlow<Int?>(null)
     val deviceName = MutableStateFlow(settings.name)
     val autoCapture = MutableStateFlow(settings.automatic)
+    val webDavSettings = WebDavSettings(application)
+    val webDav = MutableStateFlow(readWebDav())
     private val messages = Channel<String>(Channel.BUFFERED)
     val feedback = messages.receiveAsFlow()
     private val operations = Mutex()
@@ -49,6 +65,7 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
         action {
             collector.recover()
             CaptureWorker.schedule(application, settings.automatic)
+            WebDavSyncWorker.schedule(application, webDavSettings.scheduled, webDavSettings.intervalMinutes)
             loaded.value = true
         }
         viewModelScope.launch {
@@ -121,17 +138,70 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
         }
         messages.send(if (backupIncomplete) text(R.string.capture_backup_warning) else getApplication<Application>().getString(R.string.capture_result, text(status)))
     }
-    fun uploadLatest(endpoint: String, username: String, password: String, ca: Uri?) = action {
-        withContext(Dispatchers.IO) {
-            val batch = collector.dao.all().filter { it.status == "complete" }.maxByOrNull { it.createdMs }
-                ?: error(text(R.string.webdav_no_batch))
-            val resolver = getApplication<Application>().contentResolver
-            val remote = if (ca == null) WebDav(endpoint, username, password, null)
-                else requireNotNull(resolver.openInputStream(ca)).use { WebDav(endpoint, username, password, it) }
-            remote.upload(File(batch.path))
-        }
-        messages.send(text(R.string.webdav_uploaded))
+    fun saveWebDav(endpoint: String, username: String, password: String, ca: Uri?) = action {
+        persistWebDav(endpoint, username, password, ca)
+        messages.send(text(R.string.webdav_saved))
     }
+
+    fun uploadLatest(endpoint: String, username: String, password: String, ca: Uri?) = action {
+        persistWebDav(endpoint, username, password, ca)
+        when (val outcome = syncLatestBatch(collector, webDavSettings)) {
+            WebDavSyncOutcome.Archived -> messages.send(text(R.string.webdav_uploaded))
+            WebDavSyncOutcome.NoBatch -> messages.send(text(R.string.webdav_no_batch))
+            WebDavSyncOutcome.Unreachable -> messages.send(text(R.string.webdav_unreachable))
+            is WebDavSyncOutcome.Failed -> error(outcome.message)
+        }
+        webDav.value = readWebDav()
+    }
+
+    fun setScheduled(enabled: Boolean) = action {
+        if (enabled && !webDavSettings.configured()) {
+            messages.send(text(R.string.webdav_need_config))
+            return@action
+        }
+        withContext(Dispatchers.IO) { webDavSettings.scheduled = enabled }
+        WebDavSyncWorker.schedule(getApplication(), enabled, webDavSettings.intervalMinutes)
+        webDav.value = readWebDav()
+    }
+
+    fun setInterval(minutes: Int) = action {
+        withContext(Dispatchers.IO) { webDavSettings.intervalMinutes = minutes }
+        if (webDavSettings.scheduled) WebDavSyncWorker.schedule(getApplication(), true, webDavSettings.intervalMinutes)
+        webDav.value = readWebDav()
+    }
+
+    fun refreshWebDav() { webDav.value = readWebDav() }
+
+    private suspend fun persistWebDav(endpoint: String, username: String, password: String, ca: Uri?) {
+        val clean = try { webDavBase(endpoint) } catch (_: IllegalArgumentException) { error(text(R.string.webdav_invalid)) }
+        require(username.isNotBlank() && password.isNotEmpty()) { text(R.string.webdav_invalid) }
+        withContext(Dispatchers.IO) {
+            webDavSettings.endpoint = clean
+            webDavSettings.username = username
+            webDavSettings.password = password
+            if (ca != null) {
+                val stream = requireNotNull(getApplication<Application>().contentResolver.openInputStream(ca)) {
+                    text(R.string.webdav_ca_unreadable)
+                }
+                webDavSettings.saveCa(stream)
+            }
+        }
+        webDav.value = readWebDav()
+        if (webDavSettings.scheduled) WebDavSyncWorker.schedule(getApplication(), true, webDavSettings.intervalMinutes)
+    }
+
+    private fun readWebDav() = WebDavUiState(
+        endpoint = webDavSettings.endpoint,
+        username = webDavSettings.username,
+        password = webDavSettings.password,
+        hasCa = webDavSettings.hasCa,
+        scheduled = webDavSettings.scheduled,
+        intervalMinutes = webDavSettings.intervalMinutes,
+        lastSyncMs = webDavSettings.lastSyncMs,
+        lastResult = webDavSettings.lastResult,
+        lastError = webDavSettings.lastError,
+        configured = webDavSettings.configured(),
+    )
 
     fun export(uri: Uri, id: String?) = action {
         withContext(Dispatchers.IO) {

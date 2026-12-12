@@ -2,7 +2,6 @@ package io.github.h7night.screentime.data
 
 import kotlinx.coroutines.delay
 import okhttp3.Credentials
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -31,11 +30,7 @@ internal fun webDavBatchPath(manifest: JSONObject): String {
 }
 
 internal class WebDav(endpoint: String, username: String, password: String, ca: InputStream?) {
-    private val base = endpoint.trim().toHttpUrl().also {
-        require(it.isHttps && it.username.isEmpty() && it.password.isEmpty() && it.query == null && it.fragment == null) {
-            "A clean HTTPS WebDAV URL is required"
-        }
-    }.toString().trimEnd('/')
+    private val base = webDavBase(endpoint)
     private val auth = Credentials.basic(username, password)
     private val client = OkHttpClient.Builder()
         .followRedirects(false)

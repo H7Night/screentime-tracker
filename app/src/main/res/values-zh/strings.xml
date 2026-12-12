@@ -8,6 +8,7 @@
     <string name="root_retry">Root 不可用 · 重新检查</string>
     <string name="root_unknown">检查 Root 授权</string>
     <string name="nas_unconfigured">NAS 未配置</string>
+    <string name="nas_configured">NAS 已配置</string>
     <string name="export_history">导出已采集数据</string>
     <string name="collect_history">按日期范围采集</string>
     <string name="local_only_note">原始归档保存在本机，可导出 ZIP 进行本地备份。</string>
@@ -20,11 +21,8 @@
     <string name="no_sync_note">这里显示采集任务。可在设置中上传最近批次。</string>
     <string name="device_configuration">设备配置</string>
     <string name="edit">编辑</string>
-    <string name="connection_status">连接状态</string>
-    <string name="not_configured">未配置</string>
     <string name="automation">自动任务</string>
     <string name="auto_sync">自动同步</string>
-    <string name="not_available">尚未接入</string>
     <string name="view_archives">查看归档</string>
     <string name="raw_snapshot_events">使用事件 · 使用时长</string>
     <string name="tap_details">点击查看详情</string>
@@ -61,7 +59,7 @@
     <string name="local_mode">本地导出模式</string>
     <string name="local_help">归档保存在手机上，可将经过校验的 ZIP 导出到电脑。本阶段暂未连接 NAS。</string>
     <string name="webdav">WebDAV</string>
-    <string name="webdav_help">上传最近一个完整批次并检查 NAS 回执。使用自签 HTTPS 时请选择 NAS 的 CA 证书。</string>
+    <string name="webdav_help">配置保存在本机。上传最近一个完整批次并检查 NAS 回执；使用自签 HTTPS 时请选择 NAS 的 CA 证书。</string>
     <string name="complete">完整</string>
     <string name="incomplete">不完整</string>
     <string name="failed">失败</string>
@@ -97,4 +95,18 @@
     <string name="webdav_upload_latest">上传最近批次</string>
     <string name="webdav_no_batch">暂无完整批次</string>
     <string name="webdav_uploaded">NAS 已确认归档</string>
+    <string name="webdav_save">保存连接</string>
+    <string name="webdav_saved">WebDAV 连接已保存</string>
+    <string name="webdav_invalid">请输入干净的 HTTPS 地址、用户名和密码</string>
+    <string name="webdav_ca_unreadable">无法读取所选证书</string>
+    <string name="webdav_need_config">请先保存 WebDAV 连接</string>
+    <string name="webdav_unreachable">无法连接 NAS，请检查 Wi-Fi 或 VPN 分流</string>
+    <string name="sync_help">能连接 NAS 时上传最近一个完整批次；Android 可能延迟后台任务。</string>
+    <string name="sync_last">上次同步</string>
+    <string name="sync_interval_minutes">%1$d 分钟</string>
+    <string name="sync_never">尚未同步</string>
+    <string name="sync_ok">已归档</string>
+    <string name="sync_unreachable">无法连接 NAS</string>
+    <string name="sync_no_batch">暂无完整批次</string>
+    <string name="sync_failed">失败</string>
 </resources>

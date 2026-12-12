@@ -10,6 +10,7 @@
     <string name="root_retry">Root unavailable · check again</string>
     <string name="root_unknown">Check Root access</string>
     <string name="nas_unconfigured">NAS not configured</string>
+    <string name="nas_configured">NAS configured</string>
     <string name="export_history">Export collected data</string>
     <string name="collect_history">Collect a date range</string>
     <string name="local_only_note">Original archives stay on this device. Export a ZIP for local backup.</string>
@@ -22,11 +23,8 @@
     <string name="no_sync_note">Showing collection tasks. Upload the latest batch from Settings.</string>
     <string name="device_configuration">Device configuration</string>
     <string name="edit">Edit</string>
-    <string name="connection_status">Connection</string>
-    <string name="not_configured">Not configured</string>
     <string name="automation">Automation</string>
     <string name="auto_sync">Automatic sync</string>
-    <string name="not_available">Not connected</string>
     <string name="view_archives">View archives</string>
     <string name="raw_snapshot_events">UsageEvents · UsageStats</string>
     <string name="tap_details">Tap to view details</string>
@@ -63,7 +61,7 @@
     <string name="local_mode">Local export mode</string>
     <string name="local_help">Archives remain on this phone. Export a verified ZIP to your computer. NAS connection is unavailable in this stage.</string>
     <string name="webdav">WebDAV</string>
-    <string name="webdav_help">Upload the latest complete batch and check the NAS receipt. Select a CA certificate for a private HTTPS endpoint.</string>
+    <string name="webdav_help">Settings are saved on this phone. Upload the latest complete batch and verify the NAS receipt; select a CA for a private HTTPS endpoint.</string>
     <string name="complete">Complete</string>
     <string name="incomplete">Incomplete</string>
     <string name="failed">Failed</string>
@@ -99,4 +97,18 @@
     <string name="webdav_upload_latest">Upload latest batch</string>
     <string name="webdav_no_batch">No complete batch yet</string>
     <string name="webdav_uploaded">NAS archive confirmed</string>
+    <string name="webdav_save">Save connection</string>
+    <string name="webdav_saved">WebDAV connection saved</string>
+    <string name="webdav_invalid">Enter a clean HTTPS URL, a username and a password</string>
+    <string name="webdav_ca_unreadable">The selected certificate could not be read</string>
+    <string name="webdav_need_config">Save the WebDAV connection first</string>
+    <string name="webdav_unreachable">NAS unreachable; check Wi-Fi or VPN routing</string>
+    <string name="sync_help">Uploads the latest complete batch when the configured host is reachable. Android may delay background work.</string>
+    <string name="sync_last">Last sync</string>
+    <string name="sync_interval_minutes">%1$d min</string>
+    <string name="sync_never">Not yet</string>
+    <string name="sync_ok">Archived</string>
+    <string name="sync_unreachable">NAS unreachable</string>
+    <string name="sync_no_batch">No complete batch</string>
+    <string name="sync_failed">Failed</string>
 </resources>

@@ -7,8 +7,12 @@ plugins {
 }
 android {
     namespace = "io.github.h7night.screentime"
-    providers.environmentVariable("SCREENTIME_DEV_KEYSTORE").orNull?.let { sharedKey ->
-        signingConfigs.getByName("debug").storeFile = file(sharedKey)
+    signingConfigs.getByName("debug").apply {
+        storeFile = rootProject.file("dev-signing/shared-dev.p12")
+        storeType = "PKCS12"
+        storePassword = "android"
+        keyAlias = "androiddebugkey"
+        keyPassword = "android"
     }
     compileSdk = 36
     // 35.0.0 AIDL emits unescaped Windows paths in Java comments (\u becomes a Unicode escape).

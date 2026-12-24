@@ -15,7 +15,6 @@ import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -119,12 +118,7 @@ private enum class Tab(val title: Int, val route: Any, val icon: Int) {
         NavHost(nav, startDestination = Overview, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable<Overview> {
                 Page {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Heading(stringResource(R.string.overview))
-                        IconButton(onClick = { nav.navigate(Configuration) }) {
-                            Icon(painterResource(R.drawable.symbol_settings), stringResource(R.string.settings))
-                        }
-                    }
+                    Heading(stringResource(R.string.overview))
                     Caption(deviceName)
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_sync_group">Sync</string>
+    <string name="appearance_section">Appearance</string>
+    <string name="appearance_title">Theme</string>
+    <string name="appearance_summary">%1$s · %2$s</string>
+    <string name="appearance_mode">Theme mode</string>
+    <string name="appearance_palette">Color style</string>
+    <string name="appearance_system">Follow system</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="appearance_dynamic">Dynamic</string>
+    <string name="appearance_tidal">Tidal blue</string>
+    <string name="appearance_emerald">Emerald</string>
+    <string name="appearance_amber">Amber</string>
+    <string name="appearance_strawberry">Strawberry</string>
+    <string name="appearance_lavender">Lavender</string>
+    <string name="appearance_done">Done</string>
+    <string name="appearance_back">Back</string>
+</resources>

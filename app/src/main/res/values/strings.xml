@@ -1,8 +1,8 @@
 <resources>
     <string name="app_name" translatable="false">ScreenTime Tracker</string>
-    <string name="overview">Home</string>
+    <string name="overview">Capture</string>
     <string name="app_short" translatable="false">ScreenTime</string>
-    <string name="data">Data</string>
+    <string name="data">Archives</string>
     <string name="records">Records</string>
     <string name="latest_events">Latest collected events</string>
     <string name="no_value">—</string>

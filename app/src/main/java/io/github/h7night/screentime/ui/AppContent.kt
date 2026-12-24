@@ -11,43 +11,44 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.*
 import io.github.h7night.screentime.R
 import io.github.h7night.screentime.data.Batch
-import io.github.h7night.screentime.data.ShizukuStatus
 import io.github.h7night.screentime.data.IntervalChoices
+import io.github.h7night.screentime.data.ShizukuStatus
 import io.github.h7night.screentime.ui.component.*
 import io.github.h7night.screentime.ui.theme.AppearanceSettings
 import io.github.h7night.screentime.ui.theme.SettingsLink
 import io.github.h7night.screentime.ui.theme.SettingsSection
-import kotlinx.serialization.Serializable
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.text.NumberFormat
+import kotlinx.serialization.Serializable
 
 @Serializable object Overview
 @Serializable object Capture
@@ -56,11 +57,11 @@ import java.text.NumberFormat
 @Serializable object SyncSettings
 @Serializable object Configuration
 @Serializable object Logs
-private enum class Tab(val title: Int, val route: Any, val icon: ImageVector) {
-    Home(R.string.overview, Overview, Icons.Outlined.Home),
-    Data(R.string.data, Batches, Icons.Outlined.Storage),
-    History(R.string.records, Logs, Icons.Outlined.History),
-    Settings(R.string.settings, Configuration, Icons.Outlined.Settings),
+private enum class Tab(val title: Int, val route: Any, val icon: Int) {
+    Home(R.string.overview, Overview, R.drawable.symbol_home),
+    Data(R.string.data, Batches, R.drawable.symbol_database),
+    History(R.string.records, Logs, R.drawable.symbol_history),
+    Settings(R.string.settings, Configuration, R.drawable.symbol_settings),
 }
 
 @Composable fun AppContent(vm: AppViewModel = viewModel()) {
@@ -95,7 +96,7 @@ private enum class Tab(val title: Int, val route: Any, val icon: ImageVector) {
     val exportBatch: (Batch) -> Unit = { vm.pendingExport = it.id; exporter.launch("screentime-${it.id}.zip") }
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
         if (!detail) {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { tab ->
                     val selected = when(tab) {
                         Tab.Home -> entry?.destination?.hasRoute<Overview>() == true
@@ -105,7 +106,8 @@ private enum class Tab(val title: Int, val route: Any, val icon: ImageVector) {
                     }
                     NavigationBarItem(selected = selected, onClick = {
                         nav.navigate(tab.route) { popUpTo(nav.graph.startDestinationId) { saveState = true }; launchSingleTop = true; restoreState = true }
-                    }, icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(24.dp)) }, label = { Text(stringResource(tab.title), style = MaterialTheme.typography.labelSmall) },
+                    }, icon = { Icon(painterResource(tab.icon), contentDescription = null, modifier = Modifier.size(24.dp)) }, label = { Text(stringResource(tab.title), style = MaterialTheme.typography.labelMedium) },
+                        alwaysShowLabel = true,
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -114,21 +116,32 @@ private enum class Tab(val title: Int, val route: Any, val icon: ImageVector) {
             }
         }
     }) { padding ->
-        NavHost(nav, startDestination = Overview, modifier = Modifier.padding(padding)) {
+        NavHost(nav, startDestination = Overview, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable<Overview> {
                 Page {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Heading(stringResource(R.string.app_short))
+                        Heading(stringResource(R.string.overview))
                         IconButton(onClick = { nav.navigate(Configuration) }) {
-                            Icon(Icons.Outlined.Settings, stringResource(R.string.settings))
+                            Icon(painterResource(R.drawable.symbol_settings), stringResource(R.string.settings))
                         }
                     }
                     Caption(deviceName)
-                    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Caption(stringResource(R.string.latest_events))
-                            Text(eventCount?.let { NumberFormat.getIntegerInstance().format(it) } ?: stringResource(R.string.no_value), style = MaterialTheme.typography.headlineSmall)
-                            Caption(batches.firstOrNull { it.status == "complete" }?.let { time(it.createdMs) } ?: stringResource(R.string.awaiting_capture))
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.latest_events), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                eventCount?.let { NumberFormat.getIntegerInstance().format(it) }
+                                    ?: stringResource(R.string.no_value),
+                                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
+                            )
+                            Caption(
+                                batches.firstOrNull { it.status == "complete" }?.let { time(it.createdMs) }
+                                    ?: stringResource(if (loaded) R.string.awaiting_capture else R.string.loading_archives),
+                            )
                         }
                     }
                     if (privilegeMode == "none") {
@@ -140,9 +153,24 @@ private enum class Tab(val title: Int, val route: Any, val icon: ImageVector) {
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { StatusIcon(positive = webDav.configured); Caption(stringResource(if (webDav.configured) R.string.nas_configured else R.string.nas_unconfigured)) }
                     Spacer(Modifier.height(4.dp))
-                    ActionButton(stringResource(if (busy) R.string.collecting else R.string.collect_now), { val today = LocalDate.now().toString(); vm.capture(today, today) }, !busy)
-                    ActionButton(stringResource(R.string.export_history), { nav.navigate(Batches) }, !busy)
-                    if (!vm.collector.hasUsageAccess()) TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text(stringResource(R.string.usage_access)) }
+                    if (!vm.collector.hasUsageAccess()) {
+                        TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) {
+                            Text(stringResource(R.string.usage_access))
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            val today = LocalDate.now().toString()
+                            vm.capture(today, today)
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = MaterialTheme.shapes.medium,
+                    ) { Text(stringResource(if (busy) R.string.collecting else R.string.collect_now)) }
+                    ActionButton(stringResource(R.string.collect_history), { nav.navigate(Capture) }, !busy)
+                    TextButton(onClick = { nav.navigate(Batches) }, enabled = !busy) {
+                        Text(stringResource(R.string.export_history))
+                    }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     Caption(stringResource(R.string.local_only_note))
@@ -150,27 +178,33 @@ private enum class Tab(val title: Int, val route: Any, val icon: ImageVector) {
             }
             composable<Batches> {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { Heading(stringResource(R.string.data_management)); Caption(stringResource(R.string.local_overview)) }
-                    item { Panel {
-                        MetricRow(stringResource(R.string.batches), if (loaded) batches.size.toString() else stringResource(R.string.no_value))
-                        MetricRow(stringResource(R.string.complete_batches), if (loaded) batches.count { it.status == "complete" }.toString() else stringResource(R.string.no_value))
-                        MetricRow(stringResource(R.string.latest_events), eventCount?.let { NumberFormat.getIntegerInstance().format(it) } ?: stringResource(R.string.no_value))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Caption(stringResource(R.string.archive_storage))
-                        Text(archiveBytes?.let { android.text.format.Formatter.formatShortFileSize(context, it) } ?: stringResource(R.string.no_value), style = MaterialTheme.typography.titleLarge)
-                        Caption(stringResource(R.string.local_only_note))
-                        ActionButton(stringResource(R.string.collect_history), { nav.navigate(Capture) }, !busy)
-                    } }
-                    item { Text(stringResource(R.string.batches), style = MaterialTheme.typography.titleMedium) }
+                    item { Heading(stringResource(R.string.data)) }
+                    item {
+                        Panel {
+                            MetricRow(stringResource(R.string.batches), if (loaded) batches.size.toString() else stringResource(R.string.no_value))
+                            MetricRow(stringResource(R.string.complete_batches), if (loaded) batches.count { it.status == "complete" }.toString() else stringResource(R.string.no_value))
+                            MetricRow(
+                                stringResource(R.string.archive_storage),
+                                archiveBytes?.let { android.text.format.Formatter.formatShortFileSize(context, it) }
+                                    ?: stringResource(R.string.no_value),
+                            )
+                        }
+                    }
+                    item { ActionButton(stringResource(R.string.collect_history), { nav.navigate(Capture) }, !busy) }
                     if (!loaded) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                     else if (batches.isEmpty()) item { Caption(stringResource(R.string.no_batches)) }
-                    items(batches, key = { it.id }) { batch -> BatchRow(batch, true, !busy) { exportBatch(batch) } }
+                    val zone = ZoneId.systemDefault()
+                    batches.groupBy { Instant.ofEpochMilli(it.createdMs).atZone(zone).toLocalDate() }.forEach { (day, archives) ->
+                        item(key = day.toString()) {
+                            Text(day.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG)), style = MaterialTheme.typography.titleMedium)
+                        }
+                        items(archives, key = { it.id }) { batch -> BatchRow(batch, true, !busy) { exportBatch(batch) } }
+                    }
                 }
             }
             composable<Logs> {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { Heading(stringResource(R.string.capture_records)); Caption(stringResource(R.string.recent_tasks)) }
-                    item { Caption(stringResource(R.string.no_sync_note)) }
+                    item { Heading(stringResource(R.string.capture_records)); Caption(stringResource(R.string.no_sync_note)) }
                     if (!loaded) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                     else if (batches.isEmpty()) item { Caption(stringResource(R.string.no_batches)) }
                     items(batches, key = { it.id }) { batch -> BatchRow(batch, false, false) {} }
@@ -332,31 +366,60 @@ private fun WebDavPanel(vm: AppViewModel, webDav: WebDavUiState, busy: Boolean, 
     }
 }
 
-@Composable private fun BatchRow(batch: Batch, showExport: Boolean, enabled: Boolean, onExport: () -> Unit) {
+@Composable
+private fun BatchRow(batch: Batch, showExport: Boolean, enabled: Boolean, onExport: () -> Unit) {
     var expanded by rememberSaveable(batch.id) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val status = when(batch.status) { "complete" -> R.string.complete; "incomplete" -> R.string.incomplete; "running" -> R.string.running; else -> R.string.failed }
-            CompositionLocalProvider(LocalContentColor provides if (batch.status == "complete") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) { StatusIcon(positive = batch.status == "complete") }
+    val status = when(batch.status) {
+        "complete" -> R.string.complete
+        "incomplete" -> R.string.incomplete
+        "running" -> R.string.running
+        else -> R.string.failed
+    }
+    val expansion = stringResource(if (expanded) R.string.details_expanded else R.string.details_collapsed)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().semantics { stateDescription = expansion }
+                .clickable(role = Role.Button) { expanded = !expanded }
+                .heightIn(min = 48.dp).padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(status), style = MaterialTheme.typography.bodyLarge)
-                Caption(stringResource(if (batch.status == "complete" && batch.error.isNotEmpty()) R.string.backup_warning else if (batch.error.isEmpty()) R.string.raw_snapshot_events else R.string.tap_details))
+                Text(
+                    if (showExport) stringResource(R.string.archive_range, time(batch.startMs), time(batch.endMs - 1))
+                    else time(batch.createdMs),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                )
+                Text(
+                    stringResource(status),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (batch.status == "complete" || batch.status == "running") MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.error,
+                )
+                if (batch.status == "complete" && batch.error.isNotEmpty()) {
+                    Caption(stringResource(R.string.backup_warning))
+                }
             }
-            Caption(time(batch.createdMs))
+            Icon(painterResource(R.drawable.symbol_chevron_right), null, Modifier.size(18.dp))
         }
-        if (expanded) { Caption(batch.id); if (batch.error.isNotEmpty()) Text(batch.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        if (showExport && (batch.status == "complete" || batch.status == "incomplete")) ActionButton(stringResource(R.string.export), onExport, enabled)
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.8.dp)
+        if (expanded) {
+            Caption(batch.id)
+            if (batch.error.isNotEmpty()) Text(batch.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        if (showExport && (batch.status == "complete" || batch.status == "incomplete")) {
+            TextButton(onClick = onExport, enabled = enabled) { Text(stringResource(R.string.export)) }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
-@Composable private fun Heading(text: String) { Text(text, style = MaterialTheme.typography.displayLarge, modifier = Modifier.padding(bottom = 4.dp)) }
+@Composable private fun Heading(text: String) { Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 4.dp)) }
 @Composable private fun Caption(text: String) { Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 @Composable private fun DetailHeading(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
+            Icon(painterResource(R.drawable.symbol_arrow_back), stringResource(R.string.back))
         }
-        Text(title, style = MaterialTheme.typography.headlineSmall)
+        Text(title, style = MaterialTheme.typography.titleLarge)
     }
 }
 @Composable private fun Page(content: @Composable ColumnScope.() -> Unit) {

@@ -27,6 +27,7 @@ android {
     compileSdk = 36
     // 35.0.0 AIDL emits unescaped Windows paths in Java comments (\u becomes a Unicode escape).
     buildToolsVersion = "36.0.0"
+    bundle { language { enableSplit = false } }
     defaultConfig {
         applicationId = "io.github.h7night.screentime"
         minSdk = 26

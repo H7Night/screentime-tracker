@@ -20,8 +20,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -173,13 +171,13 @@ private enum class Page { Theme, Mode, Palette }
 
 @Composable
 fun AppearanceSettings() {
+    LanguageSettings()
     val appearance = LocalAppearance.current ?: return
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     SettingsLink(
-        title = stringResource(R.string.appearance_title),
+        title = stringResource(R.string.appearance_section),
         summary = stringResource(R.string.appearance_summary,
             stringResource(appearance.mode.label), stringResource(appearance.palette.label)),
-        icon = Icons.Outlined.Palette,
         onClick = { page = Page.Theme },
     )
     when (page) {

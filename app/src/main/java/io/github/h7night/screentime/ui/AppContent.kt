@@ -4,17 +4,18 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Home
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,10 +37,10 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.*
 import io.github.h7night.screentime.R
 import io.github.h7night.screentime.data.Batch
-import io.github.h7night.screentime.data.IntervalChoices
+import io.github.h7night.screentime.data.webDavTarget
 import io.github.h7night.screentime.data.ShizukuStatus
 import io.github.h7night.screentime.ui.component.*
-import io.github.h7night.screentime.ui.theme.AppearanceSettings
+import io.github.h7night.screentime.ui.theme.SettingsDivider
 import io.github.h7night.screentime.ui.theme.SettingsLink
 import io.github.h7night.screentime.ui.theme.SettingsSection
 import java.text.NumberFormat
@@ -52,6 +53,8 @@ import kotlinx.serialization.Serializable
 @Serializable object Overview
 @Serializable object Capture
 @Serializable object Batches
+@Serializable object BackupOptionsPage
+@Serializable object Identity
 @Serializable object Device
 @Serializable object SyncSettings
 @Serializable object Configuration
@@ -77,8 +80,6 @@ private enum class Tab(val title: Int, val route: Any, val icon: Int) {
     val archiveBytes by vm.archiveBytes.collectAsStateWithLifecycle()
     val eventCount by vm.latestEvents.collectAsStateWithLifecycle()
     val deviceName by vm.deviceName.collectAsStateWithLifecycle()
-    val automatic by vm.autoCapture.collectAsStateWithLifecycle()
-    val captureInterval by vm.captureInterval.collectAsStateWithLifecycle()
     val webDav by vm.webDav.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.feedback.collect { snackbar.showSnackbar(it) } }
@@ -90,7 +91,8 @@ private enum class Tab(val title: Int, val route: Any, val icon: Int) {
     val identityImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) vm.importIdentity(it) }
     var confirmIdentity by rememberSaveable { mutableStateOf(false) }
     val detail = entry?.destination?.let {
-        it.hasRoute<Capture>() || it.hasRoute<Device>() || it.hasRoute<SyncSettings>()
+        it.hasRoute<BackupOptionsPage>() || it.hasRoute<Identity>() ||
+            it.hasRoute<Capture>() || it.hasRoute<Device>() || it.hasRoute<SyncSettings>()
     } == true
     val exportBatch: (Batch) -> Unit = { vm.pendingExport = it.id; exporter.launch("screentime-${it.id}.zip") }
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
@@ -138,15 +140,12 @@ private enum class Tab(val title: Int, val route: Any, val icon: Int) {
                             )
                         }
                     }
-                    if (privilegeMode == "none") {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { StatusIcon(positive = true); Caption(stringResource(R.string.standard_capture)) }
-                    } else TextButton(onClick = if (privilegeMode == "shizuku") vm::shizuku else vm::root, enabled = !busy, contentPadding = PaddingValues(0.dp)) {
-                        val granted = if (privilegeMode == "shizuku") shizukuStatus in setOf(ShizukuStatus.ROOT, ShizukuStatus.SHELL) else rootGranted == true
-                        StatusIcon(positive = granted); Spacer(Modifier.width(8.dp))
-                        Text(stringResource(if (privilegeMode == "shizuku") shizukuStatusText(shizukuStatus) else when(rootGranted) { true -> R.string.root_ok; false -> R.string.root_retry; null -> R.string.root_unknown }))
+                    if ((privilegeMode == "shizuku" && shizukuStatus != ShizukuStatus.ROOT) ||
+                        (privilegeMode == "root" && rootGranted != true)) {
+                        SettingsLink(stringResource(R.string.backup_title),
+                            if (privilegeMode == "root") stringResource(if (rootGranted == null) R.string.root_pending else R.string.root_missing)
+                            else stringResource(shizukuStatusText(shizukuStatus))) { nav.navigate(BackupOptionsPage) }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { StatusIcon(positive = webDav.configured); Caption(stringResource(if (webDav.configured) R.string.nas_configured else R.string.nas_unconfigured)) }
-                    Spacer(Modifier.height(4.dp))
                     if (!vm.collector.hasUsageAccess()) {
                         TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) {
                             Text(stringResource(R.string.usage_access))
@@ -161,13 +160,10 @@ private enum class Tab(val title: Int, val route: Any, val icon: Int) {
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = MaterialTheme.shapes.medium,
                     ) { Text(stringResource(if (busy) R.string.collecting else R.string.collect_now)) }
-                    ActionButton(stringResource(R.string.collect_history), { nav.navigate(Capture) }, !busy)
-                    TextButton(onClick = { nav.navigate(Batches) }, enabled = !busy) {
-                        Text(stringResource(R.string.export_history))
+                    TextButton(onClick = { nav.navigate(Capture) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.collect_history))
                     }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    Caption(stringResource(R.string.local_only_note))
                 }
             }
             composable<Batches> {
@@ -198,7 +194,7 @@ private enum class Tab(val title: Int, val route: Any, val icon: Int) {
             }
             composable<Logs> {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { Heading(stringResource(R.string.capture_records)); Caption(stringResource(R.string.no_sync_note)) }
+                    item { Heading(stringResource(R.string.capture_records)) }
                     if (!loaded) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                     else if (batches.isEmpty()) item { Caption(stringResource(R.string.no_batches)) }
                     items(batches, key = { it.id }) { batch -> BatchRow(batch, false, false) {} }
@@ -207,70 +203,16 @@ private enum class Tab(val title: Int, val route: Any, val icon: Int) {
             composable<Configuration> {
                 Page {
                     Heading(stringResource(R.string.settings))
-                    SettingsSection(stringResource(R.string.appearance_section)) { AppearanceSettings() }
-                    SettingsSection(stringResource(R.string.device_configuration)) {
-                        SettingsLink(stringResource(R.string.name), deviceName, Icons.Outlined.Devices) {
-                            nav.navigate(Device)
-                        }
-                    }
-                    SettingsSection(stringResource(R.string.privilege_mode)) {
-                        SettingsPanelContent {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                FilterChip(selected = privilegeMode == "none", onClick = { vm.privilege("none") }, label = { Text(stringResource(R.string.backup_disabled)) }, enabled = !busy)
-                                FilterChip(selected = privilegeMode == "root", onClick = { vm.privilege("root") }, label = { Text("Root") }, enabled = !busy)
-                                FilterChip(selected = privilegeMode == "shizuku", onClick = { vm.privilege("shizuku") }, label = { Text("Shizuku") }, enabled = !busy)
-                            }
-                            Caption(stringResource(R.string.enhanced_backup_help))
-                            if (privilegeMode == "shizuku") {
-                                Caption(stringResource(shizukuStatusText(shizukuStatus)))
-                                Caption(stringResource(R.string.shizuku_help))
-                                ActionButton(stringResource(R.string.shizuku_authorize), vm::shizuku, !busy)
-                            }
-                        }
-                    }
-                    SettingsSection(stringResource(R.string.settings_sync_group)) {
-                        SettingsLink(
-                            stringResource(R.string.webdav),
-                            stringResource(if (webDav.configured) R.string.nas_configured else R.string.nas_unconfigured),
-                            Icons.Outlined.CloudSync,
-                        ) { nav.navigate(SyncSettings) }
-                    }
-                    SettingsSection(stringResource(R.string.automation)) {
-                        SettingsPanelContent {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(R.string.background), style = MaterialTheme.typography.bodyLarge)
-                                Switch(checked = automatic, onCheckedChange = vm::automatic, enabled = !busy)
-                            }
-                            Caption(stringResource(R.string.background_help))
-                            Caption(stringResource(R.string.capture_interval))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                IntervalChoices.forEach { minutes ->
-                                    FilterChip(selected = captureInterval == minutes, onClick = { vm.setCaptureInterval(minutes) },
-                                        enabled = !busy && automatic,
-                                        label = { Text(stringResource(R.string.sync_interval_minutes, minutes)) })
-                                }
-                            }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.auto_sync), style = MaterialTheme.typography.bodyLarge)
-                                    Caption(stringResource(R.string.sync_help))
-                                }
-                                Switch(checked = webDav.scheduled, onCheckedChange = vm::setScheduled, enabled = !busy)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                IntervalChoices.forEach { minutes ->
-                                    FilterChip(selected = webDav.intervalMinutes == minutes, onClick = { vm.setInterval(minutes) },
-                                        enabled = !busy && webDav.scheduled,
-                                        label = { Text(stringResource(R.string.sync_interval_minutes, minutes)) })
-                                }
-                            }
-                            MetricRow(stringResource(R.string.sync_last), syncStatusText(webDav))
-                            if (webDav.lastResult == "error" && webDav.lastError.isNotEmpty()) {
-                                Text(webDav.lastError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                    }
+                    SettingsGroups(vm, busy, webDav,
+                        openBackup = { nav.navigate(BackupOptionsPage) },
+                        openSync = { nav.navigate(SyncSettings) },
+                        openDevice = { nav.navigate(Device) })
+                }
+            }
+            composable<BackupOptionsPage> {
+                Page {
+                    DetailHeading(stringResource(R.string.backup_title)) { nav.popBackStack() }
+                    BackupOptions(vm, busy)
                 }
             }
             composable<SyncSettings> {
@@ -284,11 +226,21 @@ private enum class Tab(val title: Int, val route: Any, val icon: Int) {
                 var end by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
                 Page {
                     DetailHeading(stringResource(R.string.capture)) { nav.popBackStack() }
-                    Caption(stringResource(R.string.range_help))
-                    OutlinedTextField(start, { start = it }, label = { Text(stringResource(R.string.start_date)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
-                    OutlinedTextField(end, { end = it }, label = { Text(stringResource(R.string.end_date)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
-                    ActionButton(stringResource(if (busy) R.string.collecting else R.string.collect_now), { vm.capture(start, end) }, !busy)
-                    ActionButton(stringResource(R.string.view_archives), { nav.popBackStack() }, !busy)
+                    val today = LocalDate.now()
+                    SettingsSection(stringResource(R.string.date_range)) {
+                        DateRow(stringResource(R.string.from_date), LocalDate.parse(start), null, today, !busy) {
+                            start = it.toString()
+                            if (start > end) end = start
+                        }
+                        SettingsDivider()
+                        DateRow(stringResource(R.string.to_date), LocalDate.parse(end), LocalDate.parse(start), today, !busy) {
+                            end = it.toString()
+                        }
+                    }
+                    Button(onClick = { vm.capture(start, end) }, enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+                        Text(stringResource(if (busy) R.string.collecting else R.string.collect_now))
+                    }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
@@ -296,13 +248,27 @@ private enum class Tab(val title: Int, val route: Any, val icon: Int) {
                 var name by rememberSaveable(deviceName) { mutableStateOf(deviceName) }
                 Page {
                     DetailHeading(stringResource(R.string.device_configuration)) { nav.popBackStack() }
-                    Panel {
-                        Caption(stringResource(R.string.device_id)); Text(vm.settings.id, style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
-                        ActionButton(stringResource(R.string.save), { vm.saveName(name) }, !busy && name.isNotBlank())
+                    OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.name)) },
+                        singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
+                    Button(onClick = { vm.saveName(name) }, enabled = !busy && name.isNotBlank() && name != deviceName,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+                        Text(stringResource(R.string.save))
                     }
-                    ActionButton(stringResource(R.string.identity_export), { identityExporter.launch("screentime-device.json") }, !busy)
-                    TextButton(onClick = { confirmIdentity = true }, enabled = !busy) { Text(stringResource(R.string.identity_import)) }
+                    SettingsLink(stringResource(R.string.identity_title)) { nav.navigate(Identity) }
+                }
+            }
+            composable<Identity> {
+                Page {
+                    DetailHeading(stringResource(R.string.identity_title)) { nav.popBackStack() }
+                    SettingsSection(stringResource(R.string.device_id)) {
+                        Text(vm.settings.id, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                        SettingsDivider()
+                        SettingsLink(stringResource(R.string.identity_export), enabled = !busy) {
+                            identityExporter.launch("screentime-device.json")
+                        }
+                        SettingsDivider()
+                        SettingsLink(stringResource(R.string.identity_import), enabled = !busy) { confirmIdentity = true }
+                    }
                 }
             }
         }
@@ -312,7 +278,7 @@ private enum class Tab(val title: Int, val route: Any, val icon: Int) {
         dismissButton = { TextButton(onClick = { confirmIdentity = false }) { Text(stringResource(R.string.cancel)) } })
 }
 
-private fun shizukuStatusText(status: ShizukuStatus) = when (status) {
+internal fun shizukuStatusText(status: ShizukuStatus) = when (status) {
     ShizukuStatus.UNAVAILABLE -> R.string.shizuku_unavailable
     ShizukuStatus.UNAUTHORIZED -> R.string.shizuku_unauthorized
     ShizukuStatus.DENIED -> R.string.shizuku_denied
@@ -341,22 +307,70 @@ private fun WebDavPanel(vm: AppViewModel, webDav: WebDavUiState, busy: Boolean, 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) ca = uri
     }
-    val ready = endpoint.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
-    Panel {
-        Caption(stringResource(R.string.webdav_help))
-        OutlinedTextField(endpoint, { endpoint = it }, label = { Text(stringResource(R.string.webdav_url)) },
-            modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
-        OutlinedTextField(username, { username = it }, label = { Text(stringResource(R.string.webdav_user)) },
-            modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
-        OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.webdav_password)) },
-            modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
-            visualTransformation = PasswordVisualTransformation())
-        ActionButton(stringResource(if (ca != null || webDav.hasCa) R.string.webdav_ca_selected else R.string.webdav_pick_ca),
-            { picker.launch(arrayOf("*/*")) }, !busy)
-        ActionButton(stringResource(R.string.webdav_save), { vm.saveWebDav(endpoint, username, password, ca) }, !busy && ready)
-        ActionButton(stringResource(R.string.webdav_upload_latest),
-            { vm.uploadLatest(endpoint, username, password, ca) },
-            !busy && hasBatch && ready)
+    val validUrl = remember(endpoint) { runCatching { webDavTarget(endpoint) }.isSuccess }
+    val dirty = endpoint != webDav.endpoint || username != webDav.username || password != webDav.password || ca != null
+    var validate by rememberSaveable { mutableStateOf(false) }
+    val ready = validUrl && username.isNotBlank() && password.isNotEmpty()
+    val field = Modifier.fillMaxWidth()
+    val shape = MaterialTheme.shapes.medium
+    OutlinedTextField(endpoint, { endpoint = it }, label = { Text(stringResource(R.string.webdav_url)) },
+        modifier = field, shape = shape, singleLine = true, enabled = !busy, isError = validate && !validUrl)
+    if (validate && !validUrl) Text(stringResource(R.string.url_error), color = MaterialTheme.colorScheme.error)
+    OutlinedTextField(username, { username = it }, label = { Text(stringResource(R.string.webdav_user)) },
+        modifier = field, shape = shape, singleLine = true, enabled = !busy, isError = validate && username.isBlank())
+    OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.webdav_password)) },
+        modifier = field, shape = shape, singleLine = true, enabled = !busy, isError = validate && password.isEmpty(),
+        visualTransformation = PasswordVisualTransformation())
+    if (validate && (username.isBlank() || password.isEmpty())) {
+        Text(stringResource(R.string.credentials_required), color = MaterialTheme.colorScheme.error)
+    }
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        SettingsLink(stringResource(R.string.ca_title), stringResource(
+            if (ca != null || webDav.hasCa) R.string.ca_chosen else R.string.ca_optional), !busy) {
+            picker.launch(arrayOf("*/*"))
+        }
+    }
+    Button(onClick = {
+        validate = true
+        if (ready) vm.saveWebDav(endpoint, username, password, ca) { ca = null }
+    }, enabled = !busy, modifier = field.heightIn(min = 48.dp), shape = shape) {
+        Text(stringResource(R.string.webdav_save))
+    }
+    SettingsSection(stringResource(R.string.manual_sync)) {
+        if (hasBatch) {
+            TextButton(onClick = {
+                validate = true
+                if (ready) vm.uploadLatest(endpoint, username, password, ca) { ca = null }
+            }, modifier = field.heightIn(min = 48.dp), enabled = !busy) {
+                Text(stringResource(if (dirty) R.string.save_upload else R.string.upload_complete))
+            }
+        } else {
+            Text(stringResource(R.string.webdav_no_batch), Modifier.padding(16.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        SettingsDivider()
+        Column(Modifier.padding(16.dp)) {
+            MetricRow(stringResource(R.string.sync_last), syncStatusText(webDav))
+            if (webDav.lastResult == "error" && webDav.lastError.isNotEmpty()) {
+                Text(webDav.lastError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+    if (busy) LinearProgressIndicator(field)
+}
+
+@Composable
+private fun DateRow(title: String, date: LocalDate, earliest: LocalDate?, latest: LocalDate,
+    enabled: Boolean, change: (LocalDate) -> Unit) {
+    val context = LocalContext.current
+    SettingsLink(title, date.toString(), enabled) {
+        val dialog = android.app.DatePickerDialog(context,
+            { _, year, month, day -> change(LocalDate.of(year, month + 1, day)) },
+            date.year, date.monthValue - 1, date.dayOfMonth)
+        val zone = ZoneId.systemDefault()
+        earliest?.let { dialog.datePicker.minDate = it.atStartOfDay(zone).toInstant().toEpochMilli() }
+        dialog.datePicker.maxDate = latest.atStartOfDay(zone).toInstant().toEpochMilli()
+        dialog.show()
     }
 }
 
@@ -378,6 +392,14 @@ private fun BatchRow(batch: Batch, showExport: Boolean, enabled: Boolean, onExpo
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (!showExport) {
+                val dot = when (batch.status) {
+                    "complete" -> MaterialTheme.colorScheme.primary
+                    "running" -> MaterialTheme.colorScheme.outline
+                    else -> MaterialTheme.colorScheme.error
+                }
+                Box(Modifier.size(9.dp).background(dot, CircleShape))
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     if (showExport) stringResource(R.string.archive_range, time(batch.startMs), time(batch.endMs - 1))
@@ -394,20 +416,32 @@ private fun BatchRow(batch: Batch, showExport: Boolean, enabled: Boolean, onExpo
                     Caption(stringResource(R.string.backup_warning))
                 }
             }
-            Icon(painterResource(R.drawable.symbol_chevron_right), null, Modifier.size(18.dp))
+            Icon(painterResource(R.drawable.symbol_chevron_right), null, Modifier.size(18.dp).rotate(if (expanded) 90f else 0f))
         }
         if (expanded) {
+            if (showExport) {
+                val context = LocalContext.current
+                val size by produceState<Long?>(null, batch.path, batch.status) {
+                    value = withContext(Dispatchers.IO) {
+                        File(batch.path).takeIf { it.isDirectory }?.walkTopDown()
+                            ?.filter { it.isFile }?.sumOf { it.length() }
+                    }
+                }
+                size?.let { MetricRow(stringResource(R.string.batch_size), android.text.format.Formatter.formatFileSize(context, it)) }
+            } else {
+                Caption(stringResource(R.string.archive_range, time(batch.startMs), time(batch.endMs - 1)))
+            }
             Caption(batch.id)
             if (batch.error.isNotEmpty()) Text(batch.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
         if (showExport && (batch.status == "complete" || batch.status == "incomplete")) {
-            TextButton(onClick = onExport, enabled = enabled) { Text(stringResource(R.string.export)) }
+            TextButton(onClick = onExport, enabled = enabled, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.export)) }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 @Composable private fun Heading(text: String) { Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 4.dp)) }
-@Composable private fun Caption(text: String) { Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+@Composable internal fun Caption(text: String) { Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 @Composable private fun DetailHeading(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
@@ -417,10 +451,5 @@ private fun BatchRow(batch: Batch, showExport: Boolean, enabled: Boolean, onExpo
     }
 }
 @Composable private fun Page(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-}
-
-@Composable
-private fun SettingsPanelContent(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }

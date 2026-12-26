@@ -139,13 +139,15 @@ class AppViewModel(application: Application, private val state: SavedStateHandle
         }
         messages.send(if (backupIncomplete) text(R.string.capture_backup_warning) else getApplication<Application>().getString(R.string.capture_result, text(status)))
     }
-    fun saveWebDav(endpoint: String, username: String, password: String, ca: Uri?) = action {
+    fun saveWebDav(endpoint: String, username: String, password: String, ca: Uri?, onSaved: () -> Unit) = action {
         persistWebDav(endpoint, username, password, ca)
+        onSaved()
         messages.send(text(R.string.webdav_saved))
     }
 
-    fun uploadLatest(endpoint: String, username: String, password: String, ca: Uri?) = action {
+    fun uploadLatest(endpoint: String, username: String, password: String, ca: Uri?, onSaved: () -> Unit) = action {
         persistWebDav(endpoint, username, password, ca)
+        onSaved()
         when (val outcome = syncLatestBatch(collector, webDavSettings)) {
             WebDavSyncOutcome.Archived -> messages.send(text(R.string.webdav_uploaded))
             WebDavSyncOutcome.NoBatch -> messages.send(text(R.string.webdav_no_batch))

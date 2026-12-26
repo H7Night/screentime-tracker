@@ -1,0 +1,30 @@
+<resources>
+    <string name="general">通用</string>
+    <string name="configured">已配置</string>
+    <string name="not_set">未配置</string>
+    <string name="backup_title">增强备份</string>
+    <string name="backup_method">备份方式</string>
+    <string name="access_status">授权状态</string>
+    <string name="root_missing">Root 不可用</string>
+    <string name="root_pending">Root · 待检查</string>
+    <string name="adb_partial">ADB 模式无法备份完整的原始历史。</string>
+    <string name="recheck">重新检查</string>
+    <string name="backup_help_title">不同方式有什么区别？</string>
+    <string name="hide_help">收起说明</string>
+    <string name="sync_interval">同步间隔</string>
+    <string name="date_range">日期范围</string>
+    <string name="from_date">开始日期</string>
+    <string name="to_date">结束日期（含当天）</string>
+    <string name="identity_title">设备身份</string>
+    <string name="url_error">请填写 HTTPS 地址，不含账号、查询参数或片段。</string>
+    <string name="credentials_required">请输入用户名和密码。</string>
+    <string name="ca_title">CA 证书</string>
+    <string name="ca_chosen">已选择 · 更换</string>
+    <string name="ca_optional">可选</string>
+    <string name="manual_sync">手动同步</string>
+    <string name="save_upload">保存并上传最近完整批次</string>
+    <string name="upload_complete">上传最近完整批次</string>
+    <string name="shizuku_ready_short">Shizuku · 已授权</string>
+    <string name="batch_size">批次大小</string>
+    <string name="last_sync_failed">上次同步失败</string>
+</resources>

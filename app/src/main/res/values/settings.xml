@@ -1,0 +1,30 @@
+<resources>
+    <string name="general">General</string>
+    <string name="configured">Configured</string>
+    <string name="not_set">Not configured</string>
+    <string name="backup_title">Enhanced backup</string>
+    <string name="backup_method">Backup method</string>
+    <string name="access_status">Access</string>
+    <string name="root_missing">Root unavailable</string>
+    <string name="root_pending">Root · Not checked</string>
+    <string name="adb_partial">ADB cannot back up all raw history.</string>
+    <string name="recheck">Check again</string>
+    <string name="backup_help_title">Compare backup methods</string>
+    <string name="hide_help">Hide details</string>
+    <string name="sync_interval">Sync interval</string>
+    <string name="date_range">Date range</string>
+    <string name="from_date">Start date</string>
+    <string name="to_date">End date (inclusive)</string>
+    <string name="identity_title">Device identity</string>
+    <string name="url_error">Enter an HTTPS URL without credentials, query or fragment.</string>
+    <string name="credentials_required">Enter both username and password.</string>
+    <string name="ca_title">CA certificate</string>
+    <string name="ca_chosen">Selected · Change</string>
+    <string name="ca_optional">Optional</string>
+    <string name="manual_sync">Manual sync</string>
+    <string name="save_upload">Save and upload latest complete batch</string>
+    <string name="upload_complete">Upload latest complete batch</string>
+    <string name="shizuku_ready_short">Shizuku · Root</string>
+    <string name="batch_size">Batch size</string>
+    <string name="last_sync_failed">Last sync failed</string>
+</resources>

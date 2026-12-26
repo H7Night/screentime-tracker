@@ -1,3 +1,6 @@
+import java.time.LocalDate
+import java.time.ZoneId
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,6 +8,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
 }
+// Gradle rechecks this input when reusing the configuration cache across midnight.
+abstract class ShanghaiBuildDate : ValueSource<String, ValueSourceParameters.None> {
+    override fun obtain(): String = LocalDate.now(ZoneId.of("Asia/Shanghai")).toString()
+}
+
+val buildDate = providers.of(ShanghaiBuildDate::class) {}.get()
+
 android {
     namespace = "io.github.h7night.screentime"
     signingConfigs.getByName("debug").apply {
@@ -21,8 +31,8 @@ android {
         applicationId = "io.github.h7night.screentime"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionName = "v" + buildDate.replace('-', '.')
+        versionCode = buildDate.replace("-", "").toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; aidl = true }
